@@ -172,4 +172,6 @@ so you can spot it, disarm it, or set it off from a distance. With `--no-spawner
 
 ---
 
+Released under the [MIT License](LICENSE).
+
 Not an official Minecraft product. Not approved by or associated with Mojang or Microsoft.
