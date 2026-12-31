@@ -125,6 +125,9 @@ WHY = {
         "It isn't rich, but it's lit, and you'll sleep.", "Stay up on the lit streets, and leave the cellars to whatever's in them.",
         "They've children there, and a bell, and a bean patch. You've no idea how rare that is. Or perhaps you have.", "Mind your manners there, and mind the cats.",
         "They'll tell you the place is perfectly safe. They mean the top half.", "It was as dead as this, once. I like to think about that.",
+        "Somebody there will try to sell you a carrot for an emerald. Haggle. They enjoy it.", "They leave a lamp in the window for travelers. Nobody remembers who asked them to.",
+        "There's a bed for anyone who asks, and a list of chores for anyone who stays.", "They'll want your news. Bring some, even if you have to make it up.",
+        "If the bell rings, get indoors with everyone else, and ask your questions afterward.", "Don't take vegetables from the garden. They know every one of them by name.",
     ],
     "illagers": [
         "A few bows and a lot of shouting. A steady hand could turn them out.", "They're lazier than they look. The back way is hardly ever watched.", "Not many of them, they say. But then, it's they who say it.",

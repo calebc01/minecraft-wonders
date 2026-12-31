@@ -283,15 +283,15 @@ class Scribe:
         self.opening, self.fall, self.star = deck("open", OPENINGS, True), deck("fall", FALLS, True), deck("star", STARS, True)
         self.wild = {k: deck("wild-" + k, v, True) for k, v in WILD.items()}
         self.road, self.parting = deck("road", ROADS, True), deck("part", PARTINGS, True)
-        self.why = {k: deck("why-" + k, v, True) for k, v in WHY.items()}
+        self.why = {k: deck("why-" + k, v) for k, v in WHY.items()}
         self.title = deck("title", TITLES, True)
-        self.live = {(w, k): deck(f"{w}-{k}-", v, True) for w, d in (("open", lives.OPEN), ("now", lives.NOW), ("road", lives.ROADS), ("why", lives.WHY), ("part", lives.PARTING), ("title", lives.TITLES))
+        self.live = {(w, k): deck(f"{w}-{k}-", v, w != "why") for w, d in (("open", lives.OPEN), ("now", lives.NOW), ("road", lives.ROADS), ("why", lives.WHY), ("part", lives.PARTING), ("title", lives.TITLES))
                      for k, v in d.items()}
         for w, v in (("open", mysteries.OPEN), ("now", mysteries.NOW), ("road", mysteries.ROADS), ("why", mysteries.WHY), ("part", mysteries.PARTING), ("title", mysteries.TITLES)):
             self.live[w, "vanished"] = deck(f"{w}-vanished-", v, True)
         self.riddle, self.odd = deck("riddle", mysteries.GREAT), deck("odd", mysteries.SMALL)
         self.witch, self.gone, self.witchy = deck("witch", lives.WITCH), deck("gone", lives.GONE), deck("wtitle", lives.WITCH_TITLES, True)
-        self.secret = {k: deck("secret-" + k, v, True) for k, v in SECRETS.items()}
+        self.secret = {k: deck("secret-" + k, v) for k, v in SECRETS.items()}
         self.tales = Deck(rng, used, "tale:", [])
         self.tales.all = {t[0]: t for t in TALES + lives.TALES}
         self.tales.left = [k for k in rng.shuffled(self.tales.all) if "tale:" + k not in used]
@@ -329,13 +329,15 @@ class Scribe:
             far = round(((o.x - s.x) ** 2 + (o.z - s.z) ** 2) ** .5, -1)
             them = state(o)
             pages.append((self.live["road", them] if them else self.road).draw().format(to=self.full(o), way=lore.bearing(s, o), far=int(far), at=f"X {round(o.x, -1)}, Z {round(o.z, -1)}"))
-            pages.append((self.live["why", "strong" if getattr(o, "level", 0) > 2 else them] if them else self.why[o.kind]).draw())
+            why = (self.live["why", "strong" if getattr(o, "level", 0) > 2 else them] if them else self.why[o.kind]).draw()
+            if why: pages.append(why)                                    # a very large world runs out: better to leave it out than say it twice
         see = min(self.sights, key=lambda q: (q.x - s.x) ** 2 + (q.z - s.z) ** 2, default=None)
         if see and ((see.x - s.x) ** 2 + (see.z - s.z) ** 2) ** .5 < 1500:
             self.sights.remove(see)
             t = marvels.CATALOGUE[see.piece].hint.format(way=lore.bearing(s, see))
             pages.append(t[0].upper() + t[1:])
-        if secret: pages.append(self.secret[secret].draw().format(**f))
+        told = self.secret[secret].draw() if secret else None
+        if told: pages.append(told.format(**f))
         pages.append((self.live["part", folk] if folk else self.parting).draw() + f"\n\n- {who}")
         short = re.sub("^the ", "", s.name)
         t = (self.live["title", folk] if folk else self.title).draw(lambda t: len(t.format(name=short)) <= 32)
