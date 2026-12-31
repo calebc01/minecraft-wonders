@@ -1,0 +1,6 @@
+numpy
+scipy
+
+# Only for the developer tools in tools/ (previews and the reachability checker)
+# numba
+# pillow

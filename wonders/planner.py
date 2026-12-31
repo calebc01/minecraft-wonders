@@ -1,0 +1,705 @@
+"""Chooses where everything goes, from the surveyed height map."""
+import math
+import numpy as np
+from scipy import ndimage as ndi
+from . import lore
+from .world import YMIN, WorldError
+from .gen import aqueduct as aq_gen, carved, castle, cave, city, eyrie, fortress, foundations, giants, hermit, hold, nether, pieces, pit, pyramid, roads, sky, small, stairs, survey
+
+# End cities use a 20 chunk grid with an 11 chunk minimum, but much of the End cannot hold one, so the cities you
+# actually find are about twice as far apart. Nearly every square fits something here, so the grid itself is doubled.
+SPACING = 640
+SEPARATION = 11 / 20
+# Lesser finds per 1000 x 1000 blocks. Lighthouses need a coast, so most tries at one come to nothing.
+LESSER = {"small": 3, "hut": 5, "cave": 1.6, "bones": .5, "lighthouse": .5, "monument": 2}
+AROUND = {"city": (4, 7), "carved": (2, 4), "ruins": (2, 4), "castle": (1, 3), "fortress": (0, 1), "hold": (0, 2), "pyramid": (0, 2), "tree": (0, 1)}      # monuments near each
+EYRIES = .4                                   # mountain towers per 1000 x 1000 blocks, where there are mountains
+# How often each great kind should turn up relative to the others.
+GREAT = {"city": 1.1, "hold": 1, "pit": 1, "castle": 1, "ruins": 1, "fortress": 1, "carved": 1.2, "pyramid": 1.2, "sky": .55, "tree": .6, "nether": .6}
+INCURSION = .4                                  # chance that a world has a city from the Nether at all; never more than one
+WILD = .08                                    # squares left empty on purpose
+STRUCK = {"city": .28, "castle": .25}         # chance that a star has fallen on one
+
+
+class Site:
+    major, lane = True, False                 # lane: a road runs right up to its gate
+
+    def __init__(self, kind, x, z, box, y=0, **kw):
+        self.kind, self.x, self.z, self.y, self.box = kind, int(x), int(z), y, box
+        self.__dict__.update(kw)
+
+
+class Planner:
+    def __init__(self, world, rng, near=None, radius=None):
+        self.w, self.rng = world, rng
+        self.sites, self.boxes, self.used = [], [], set()
+        # Centres of great sites, earlier runs included. Spawn counts as one: the first great thing should take a walk to find.
+        self.great, self.apart, self.window = [tuple(near)] if near else [], 0, None
+        self._cand, self.hm, self.lanes, self._tops = (0, None), None, [], None
+        w = world
+        self.ok = w.full.copy()
+        if radius:
+            X, Z = np.ogrid[0:self.ok.shape[0], 0:self.ok.shape[1]]
+            cx, cz = near[0] / 16 - w.c0[0], near[1] / 16 - w.c0[1]
+            self.ok &= np.hypot(X - cx, Z - cz) * 16 <= radius
+        self.surf = np.clip((w.h4.reshape(w.full.shape[0], 4, w.full.shape[1], 4).mean(axis=(1, 3)) - YMIN) // 16, 0, 23).astype(int)
+
+    def fits(self, x0, z0, x1, z1, ylo, yhi, gap=1):
+        """Every chunk generated, unprotected through the needed heights, and clear of other sites."""
+        w = self.w
+        a0, b0, a1, b1 = (x0 >> 4) - w.c0[0], (z0 >> 4) - w.c0[1], (x1 >> 4) - w.c0[0], (z1 >> 4) - w.c0[1]
+        if a0 < 0 or b0 < 0 or a1 >= self.ok.shape[0] or b1 >= self.ok.shape[1]:
+            return False
+        if not self.ok[a0:a1 + 1, b0:b1 + 1].all():
+            return False
+        k0, k1 = max(0, (ylo - YMIN) >> 4), min(23, (yhi - YMIN) >> 4)
+        if w.prot[a0:a1 + 1, b0:b1 + 1, k0:k1 + 1].any():
+            return False
+        m = gap * 16
+        return all(x1 + m < q[0] or x0 - m > q[2] or z1 + m < q[1] or z0 - m > q[3] for q in self.boxes if q not in self.lanes) \
+            and all(x1 < q[0] or x0 > q[2] or z1 < q[1] or z0 > q[3] for q in self.lanes)
+
+    def h(self, x0, z0, x1, z1):
+        w = self.w
+        s = np.s_[(x0 >> 2) - w.c0[0] * 4:(x1 >> 2) - w.c0[0] * 4 + 1, (z0 >> 2) - w.c0[1] * 4:(z1 >> 2) - w.c0[1] * 4 + 1]
+        return w.h4[s], w.w4[s]
+
+    def spots(self, n):
+        w = self.w
+        c = self._candidates()
+        if not len(c): return
+        for k in self.rng.g.integers(0, len(c), n):
+            a, b = c[k]
+            x, z = (int(a) + w.c0[0]) * 16 + self.rng.i(0, 15), (int(b) + w.c0[1]) * 16 + self.rng.i(0, 15)
+            if self.window and any(math.hypot(x - q[0], z - q[1]) < self.apart for q in self.great): continue
+            yield x, z
+
+    def _candidates(self):
+        """Usable chunks inside the current window, as array indices."""
+        if self._cand[0] != self.window:
+            i = j = 0
+            ok = self.ok
+            if self.window:
+                x0, z0, x1, z1 = self.window
+                i, j = max(0, (x0 >> 4) - self.w.c0[0]), max(0, (z0 >> 4) - self.w.c0[1])
+                ok = ok[i:max(0, (x1 >> 4) - self.w.c0[0] + 1), j:max(0, (z1 >> 4) - self.w.c0[1] + 1)]
+            self._cand = (self.window, np.argwhere(ok) + (i, j))
+        return self._cand[1]
+
+    def biome(self, x, z):
+        return self.w.biome.get(((x >> 4) - self.w.c0[0], (z >> 4) - self.w.c0[1]), "plains")
+
+    def add(self, kind, x, z, box, **kw):
+        s = Site(kind, x, z, box, biome=self.biome(x, z), name=kw.pop("name", None) or lore.site_name(self.rng, kind, self.used), **kw)
+        self.sites.append(s)
+        self.boxes.append(box)
+        return s
+
+    def best(self, tries, score):
+        top = None
+        for x, z in self.spots(tries):
+            s = score(x, z)
+            if s is not None and (top is None or s[0] > top[0]):
+                top = (*s, x, z)
+        return top
+
+    # -- one placer per kind ------------------------------------------------
+    def city(self, kind="city"):
+        for lo, hi in ((78, 92), (62, 76), (52, 60)) if kind == "city" else ((62, 72), (54, 60)):
+            R = self.rng.i(lo, hi)
+            m = R + (17 if kind == "city" else nether.EDGE + 1)
+
+            def score(x, z):
+                bx = (x - m, z - m, x + m, z + m)
+                if not self.fits(*bx, -20 if kind == "city" else -64, 200): return None
+                h, wet = self.h(*bx)
+                if wet.mean() > .12 or np.median(h) < 60: return None
+                rough = np.percentile(h, 92) - np.percentile(h, 8)
+                if rough > 34: return None
+                return (-rough - wet.mean() * 80 + self.rng.f(0, 6), bx)
+            t = self.best(700, score)
+            if t:
+                _, bx, x, z = t
+                if kind == "nether":
+                    self.powers = getattr(self, "powers", None) or self.rng.shuffled(["piglin", "wither"])
+                    return self.add("nether", x, z, bx, R=R, power=self.powers.pop())
+                s = self.add("city", x, z, bx, R=R, aqueduct=None, crater=self.rng.ch(STRUCK["city"]))
+                self.aqueduct(s)
+                return s
+
+    def nether(self): return self.city("nether")
+
+    def aqueduct(self, s):
+        """Find a hilltop spring with a clear L-shaped run to the plaza."""
+        w = self.w
+        ground = int(np.median(self.h(s.x - 12, s.z - 12, s.x + 12, s.z + 12)[0]))
+        best = None
+        for _ in range(900):
+            a, q = self.rng.f(0, 6.283), self.rng.f(s.R + 45, s.R + 330)
+            x, z = s.x + int(math.cos(a) * q), s.z + int(math.sin(a) * q)
+            if abs(x - s.x) < 14: x = s.x
+            if abs(z - s.z) < 14: z = s.z
+            i, j = (x >> 2) - w.c0[0] * 4, (z >> 2) - w.c0[1] * 4
+            if not (4 <= i < w.h4.shape[0] - 4 and 4 <= j < w.h4.shape[1] - 4) or not w.full[i // 4, j // 4]: continue
+            top = int(w.h4[i, j]) + 1
+            if top < ground + 22 or top > 230 or w.w4[i, j]: continue
+            sc = min(top - ground, 90) - abs(q - 200) * .12 + self.rng.f(0, 8)
+            if best and sc <= best[0]: continue
+            for first in self.rng.shuffled("xz"):
+                # The last leg runs down an avenue: never the northern one (the cathedral stands there),
+                # and the first leg must pass wide of the city.
+                dx, dz = x - s.x, z - s.z
+                side = dx if first == "z" else dz
+                if (first == "x" or dx == 0) and dz < 0: continue
+                if dx and dz and abs(side) < s.R + 26: continue
+                aq = dict(src=(x, z), dst=(s.x, s.z), first=first, top=top, end=min(ground + 24, top - 4))
+                if self._clear(aq, s): best = (sc, aq); break
+        if best:
+            s.aqueduct = best[1]
+            P = aq_gen.path(best[1])
+            for k in range(0, len(P), 48):
+                q = P[k:k + 48]
+                self.boxes.append((min(p[0] for p in q) - 8, min(p[1] for p in q) - 8, max(p[0] for p in q) + 8, max(p[1] for p in q) + 8))
+
+    def _clear(self, aq, s):
+        P = aq_gen.path(aq)
+        for k in range(0, len(P), 66):
+            q = P[k:k + 66]
+            pad = 22 if k == 0 else 7
+            b = (min(p[0] for p in q) - pad, min(p[1] for p in q) - pad, max(p[0] for p in q) + pad, max(p[1] for p in q) + pad)
+            others, self.boxes = self.boxes, [o for o in self.boxes if o is not s.box]
+            ok = self.fits(*b, 48, 240, 0)
+            self.boxes = others
+            if not ok: return False
+        # Do not tunnel through a mountain for most of the way, nor stride across an abyss.
+        n = len(P)
+        lv = np.linspace(aq["top"], aq["end"], n)
+        w = self.w
+        g = np.array([w.h4[(x >> 2) - w.c0[0] * 4, (z >> 2) - w.c0[1] * 4] for x, z in P])
+        return (g > lv + 3).mean() < .3 and (lv - g).max() < 95
+
+    def castle(self):
+        R = self.rng.i(34, 50)
+        m = R + 19
+        if self.hm is None: self.hm = ndi.uniform_filter(self.w.h4.astype(np.float32), 90)
+        hm = self.hm
+
+        def score(x, z):
+            bx = (x - m, z - m, x + m, z + m)
+            if not self.fits(*bx, 40, 220): return None
+            h, wet = self.h(x - R, z - R, x + R, z + R)
+            if wet.mean() > .1 or np.median(h) < 62: return None
+            rough = np.percentile(h, 90) - np.percentile(h, 10)
+            lift = np.median(h) - hm[(x >> 2) - self.w.c0[0] * 4, (z >> 2) - self.w.c0[1] * 4]
+            if rough > (58 if lift > 24 else 38): return None      # a mountaintop is worth some building up
+            return (lift * 1.2 - rough * .4 + self.rng.f(0, 5), bx)
+        t = self.best(700, score)
+        if t:
+            _, bx, x, z = t
+            h, wt = self.h(x - R - 16, z - R - 16, x + R + 16, z + R + 16)
+            k = R // 4
+            sides = [h[k:-k, -4:].mean(), h[:4, k:-k].mean(), h[k:-k, :4].mean(), h[-4:, k:-k].mean()]
+            mid = np.median(h)
+            return self.add("castle", x, z, bx, R=R, rot=int(np.argmin([abs(q - mid) for q in sides])), crater=self.rng.ch(STRUCK["castle"]))
+
+    def hold(self):
+        W, L = 150, 262
+        for need in (30, 26):
+            def score(x, z):
+                rot = self.rng.i(0, 3)
+                a, b = (W // 2, L // 2) if rot % 2 == 0 else (L // 2, W // 2)
+                bx = (x - a, z - b, x + a, z + b)
+                h, wet = (None, None)
+                if not self.fits(*bx, -64, 40): return None
+                h, wet = self.h(*bx)
+                lo = int(h.min())
+                F = min(-8, lo - need - 14)
+                if F < -26: return None
+                # The stair head must reach dry, unprotected land.
+                f, e = {0: (0, -1), 1: (1, 0), 2: (0, 1), 3: (-1, 0)}[rot]
+                sx, sz = x + f * (L // 2 - 22), z + e * (L // 2 - 22)
+                hs, ws = self.h(sx - 14, sz - 14, sx + 14, sz + 14)
+                if ws.mean() > .05 or hs.max() - hs.min() > 16: return None
+                k = (sx >> 4) - self.w.c0[0], (sz >> 4) - self.w.c0[1]
+                if self.w.prot[k[0] - 1:k[0] + 2, k[1] - 1:k[1] + 2].any(): return None
+                return (np.median(h) * .3 + self.rng.f(0, 25), bx, rot, F)
+            t = self.best(900, score)
+            if t:
+                _, bx, rot, F, x, z = t
+                return self.add("hold", x, z, bx, y=F, rot=rot)
+
+    def pit(self, variant=None):
+        variant = variant or self.rng.pick(["lava", "city"])
+        for lo, hi in ((50, 58), (42, 49)) if variant == "city" else ((40, 50), (34, 39)):
+            rad, plan = self.rng.i(lo, hi), pit.layout(self.rng)
+            q = stairs.REACH[plan["kinds"][0]][0] + 7
+            under, over = pit.CAVERN[variant]
+
+            def score(x, z):
+                rot = self.rng.i(0, 3)
+                dx, dz = pit.turn((0, 1), rot)
+                px, pz = x - dx * int(rad * .95), z - dz * int(rad * .95)
+                ends = [pit.turn((i, j), rot) for i in (-pit.HALF - 4, pit.HALF + 4) for j in (plan["z"][0] - 4, plan["z"][1] + 10)]
+                m = rad + 13
+                bx = (min(x - m, *(px + p[0] for p in ends)), min(z - m, *(pz + p[1] for p in ends)), max(x + m, *(px + p[0] for p in ends)), max(z + m, *(pz + p[1] for p in ends)))
+                if not self.fits(*bx, -64, 26): return None
+                if not self.fits(min(px + p[0] for p in ends), min(pz + p[1] for p in ends), max(px + p[0] for p in ends), max(pz + p[1] for p in ends), 26, 70): return None
+                ex, ez = pit.turn(plan["at"][0], rot)
+                ex, ez = px + ex, pz + ez
+                hs, ws = self.h(ex - q, ez - q, ex + q, ez + q)
+                if ws.any() or hs.max() - hs.min() > 14 or hs.min() < 58: return None
+                if not self.fits(ex - q, ez - q, ex + q, ez + q, -64, 200): return None
+                G, low = int(np.median(hs)) + 1, int(self.h(*bx)[0].min())
+                # As shallow as the land above the cavern and the levels allows.
+                leg = next((k for k in range(15, 20) if G - 3 * k + over + 6 <= low and G - k + 13 <= low + 4), None)
+                if leg is None or G - 3 * leg - under < -58: return None
+                return (-(hs.max() - hs.min()) - leg + self.rng.f(0, 10), bx, rot, leg)
+            t = self.best(900, score)
+            if t:
+                _, bx, rot, leg, x, z = t
+                return self.add("pit", x, z, bx, rad=rad, rot=rot, variant=variant, plan=plan, leg=leg)
+
+    def small(self):
+        def score(x, z):
+            bx = (x - 15, z - 15, x + 15, z + 15)
+            if not self.fits(*bx, 40, 200, 6): return None
+            h, wet = self.h(x - 9, z - 9, x + 9, z + 9)
+            if wet.any() or h.max() - h.min() > 7: return None
+            return (self.rng.f(), bx)
+        t = self.best(25, score)
+        if t:
+            s = self.add("small", t[2], t[3], t[1], variant=self.rng.pick(list(small.KINDS)))
+            s.major = False
+            return s
+
+    def ruins(self):
+        R = self.rng.i(44, 64)
+        m = R + 17
+
+        def score(x, z):
+            bx = (x - m, z - m, x + m, z + m)
+            if not self.fits(*bx, 0, 200): return None
+            h, wet = self.h(*bx)
+            if wet.mean() > .1 or np.median(h) < 61: return None
+            rough = np.percentile(h, 92) - np.percentile(h, 8)
+            return None if rough > 26 else (-rough - wet.mean() * 60 + self.rng.f(0, 10), bx)
+        t = self.best(500, score)
+        if t: return self.add("ruins", t[2], t[3], t[1], R=R)
+
+    def fortress(self):
+        """A place where a mountain stands behind fairly level ground."""
+        s = Site("fortress", 0, 0, None)
+
+        def score(x, z):
+            top = None
+            for rot in self.rng.shuffled(range(4))[:2]:
+                s.x, s.z, s.rot = x, z, rot
+                bx = fortress.rect(s, -47, -78, 47, 62)
+                if not self.fits(*bx, -64, 250): continue
+                h, wet = self.h(*fortress.rect(s, -26, 10, 26, 42))
+                back, _ = self.h(*fortress.rect(s, -26, -44, 26, -10))
+                F = int(np.median(h)) + 1
+                rise = float(np.percentile(back, 30)) - F
+                rough = np.percentile(h, 90) - np.percentile(h, 10)
+                if wet.mean() > .05 or rise < 15 or rough > 26 or not 62 < F < 190: continue
+                q = min(rise, 50) - rough * .6 + self.rng.f(0, 5)
+                if top is None or q > top[0]: top = (q, bx, rot, F)
+            return top
+        t = self.best(1600, score)
+        if t:
+            _, bx, rot, F, x, z = t
+            return self.add("fortress", x, z, bx, rot=rot, y=F)
+
+    def carved(self):
+        """A tall mountain with one steep side to live in, and level ground at its foot for a gate."""
+        w = self.w
+        if self._tops is None: self._tops = self._peaks()
+        s, best = Site("carved", 0, 0, None), None
+        for x, z in self._tops:
+            if self.window and not (self.window[0] <= x <= self.window[2] and self.window[1] <= z <= self.window[3]): continue
+            if any(math.hypot(x - q[0], z - q[1]) < self.apart for q in self.great): continue
+            i, j = (x >> 2) - w.c0[0] * 4, (z >> 2) - w.c0[1] * 4
+            T, luck = int(w.h4[i, j]), self.rng.f(0, 25)           # not the same mountain every time
+            if T > 240: continue
+            for rot, (dx, dz) in enumerate(((0, 1), (-1, 0), (0, -1), (1, 0))):
+                a, b = i + dx * 30, j + dz * 30
+                if not (4 <= a < w.h4.shape[0] - 4 and 4 <= b < w.h4.shape[1] - 4): continue
+                at = lambda k, q=0: int(w.h4[i + dx * k + dz * q, j + dz * k + dx * q])
+                line = [int(np.median([at(k, q) for q in (-3, -1, 0, 1, 3)])) for k in range(29)]
+                for k in range(10, 23):                              # the gate: this many cells of 4 out from the peak
+                    F = line[k] + 1
+                    if not 62 < F < 170 or T - F < 36 or w.w4[i + dx * (k + 3), j + dz * (k + 3)]: continue
+                    fall = max(abs(v - F) for v in line[k + 1:k + 5])
+                    roof = np.mean([v >= F + 15 for v in line[3:k - 1]])
+                    if fall > 14 or roof < .5: continue
+                    q = min(T - F, 90) * .5 + (T - F) / k * 4 + roof * 20 - fall * 1.2 + luck
+                    if best and q <= best[0]: continue
+                    s.x, s.z, s.rot = x, z, rot
+                    bx = carved.frame(s, k * 4)
+                    m = max(carved.SIDE, k * 4 + 34)                      # it reads the whole square around the peak
+                    q0, q1, q2, q3 = ((x - m) >> 4) - w.c0[0], ((z - m) >> 4) - w.c0[1], ((x + m) >> 4) - w.c0[0], ((z + m) >> 4) - w.c0[1]
+                    if q0 < 0 or q1 < 0 or q2 >= w.full.shape[0] or q3 >= w.full.shape[1] or not w.full[q0:q2 + 1, q1:q3 + 1].all(): continue
+                    if self.fits(*bx, 318, 319) and self._core(s, k * 4, F, T): best = (q, bx, rot, F, k * 4, x, z)
+        if best:
+            _, bx, rot, F, front, x, z = best
+            return self.add("carved", x, z, bx, rot=rot, y=F, front=front)
+
+    def _core(self, s, front, F, T):
+        """The stair, hall, gate and pit of a carved city need clear rock. Its rooms can work around a few protected places."""
+        w = self.w
+
+        def held(x0, z0, x1, z1, y0, y1):
+            f = lambda x, z: {0: (x, z), 1: (-z, x), 2: (-x, -z), 3: (z, -x)}[s.rot]
+            (a, b), (c, d) = f(x0, z0), f(x1, z1)
+            i0, i1 = sorted((((s.x + a) >> 4) - w.c0[0], ((s.x + c) >> 4) - w.c0[0])); k0, k1 = sorted((((s.z + b) >> 4) - w.c0[1], ((s.z + d) >> 4) - w.c0[1]))
+            return w.prot[i0:i1 + 1, k0:k1 + 1, max(0, (y0 - YMIN) >> 4):min(23, (y1 - YMIN) >> 4) + 1]
+        lo = carved.bottom(F)
+        return not held(-18, -18, 18, 18, lo - 5, lo + 15).any() and not held(-10, -10, 10, 10, lo, 319).any() and not held(-26, 0, 26, front + 16, F - 6, F + 40).any() \
+            and held(-carved.SIDE, -carved.BACK, carved.SIDE, front, F, T).mean() < .3
+
+    def pyramid(self):
+        def score(x, z):
+            if "jungle" not in self.biome(x, z): return None
+            bx = (x - 50, z - 50, x + 50, z + 50)
+            if not self.fits(*bx, 0, 200): return None
+            h, wet = self.h(x - 38, z - 38, x + 38, z + 38)
+            rough = np.percentile(h, 92) - np.percentile(h, 8)
+            if wet.mean() > .06 or rough > 24 or np.median(h) < 62: return None
+            return (-rough + self.rng.f(0, 8), bx, self.rng.i(0, 3))
+        t = self.best(700, score)
+        if t: return self.add("pyramid", t[3], t[4], t[1], rot=t[2])
+
+    def sky(self):
+        R = self.rng.i(50, 60)
+        m = R + 62
+
+        def score(x, z):
+            bx = (x - m, z - m, x + m, z + m)
+            if not self.fits(*bx, 140, 319): return None
+            hi = int(self.h(*bx)[0].max())
+            return None if hi > 130 else (self.rng.f(), bx, hi)
+        t = self.best(200, score)
+        if t: return self.add("sky", t[3], t[4], t[1], R=R, y=max(t[2] + 78, self.rng.i(186, 206)))
+
+    def tree(self):
+        green = ("forest", "jungle", "taiga", "plains", "meadow", "savanna", "grove", "swamp")
+
+        def score(x, z):
+            b = self.biome(x, z)
+            if not any(k in b for k in green): return None
+            bx = (x - 52, z - 52, x + 52, z + 52)
+            if not self.fits(*bx, 16, 250): return None
+            h, wet = self.h(x - 24, z - 24, x + 24, z + 24)
+            if wet.any() or np.ptp(h) > 14 or np.median(h) > 130: return None
+            return (self.rng.f(0, 8) - np.ptp(h) + (6 if "forest" in b or "jungle" in b or "taiga" in b else 0), bx)
+        t = self.best(500, score)
+        if t: return self.add("tree", t[2], t[3], t[1], H=self.rng.i(74, 92))
+
+    def _lesser(self, kind, tries, half, reach, slope, gap, coast=False, **kw):
+        a, b = half
+
+        def score(x, z):
+            bx = (x - a, z - b, x + a, z + b)
+            if not self.fits(*bx, 40, 200, gap): return None
+            h, wet = self.h(x - reach[0], z - reach[1], x + reach[0], z + reach[1])
+            if wet.any() or np.ptp(h) > slope: return None
+            if coast:
+                w = self.h(x - 28, z - 28, x + 28, z + 28)[1].mean() if self.fits(x - 28, z - 28, x + 28, z + 28, 40, 200, 0) else 0
+                if w < .3: return None
+                return (w, bx)
+            return (self.rng.f(), bx)
+        t = self.best(tries, score)
+        if t:
+            s = self.add(kind, t[2], t[3], t[1], **kw)
+            s.major = False
+            return s
+
+    def hut(self): return self._lesser("hut", 25, (17, 17), (11, 11), 5, 3)
+
+    def cave(self):
+        """A steep mountainside with room behind it for the size of cave wanted."""
+        for size in dict.fromkeys((self.rng.wpick({"small": 5, "medium": 3, "large": 2.5}), "medium", "small")):
+            a = cave.SIZE[size][0]
+
+            def score(x, z):
+                bx = (x - a, z - a, x + a, z + a)
+                if not self.fits(*bx, 40, 220, 1): return None
+                h, wet = self.h(*bx)
+                n = h.shape[0] // 2
+                if np.ptp(h) < 20 or wet[n - 2:n + 3, n - 2:n + 3].any(): return None
+                here, top = int(h[n, n]), None
+                for rot, (dx, dz) in enumerate(((0, 1), (-1, 0), (0, -1), (1, 0))):       # the way out of the mountain
+                    at = lambda k, w=0: int(h[np.clip(n - dx * k + dz * w, 0, h.shape[0] - 1), np.clip(n - dz * k + dx * w, 0, h.shape[1] - 1)])
+                    rise = min(at(3, w) for w in (-1, 0, 1)) - here
+                    deep = np.mean([at(k, w) - here for k in range(2, max(4, a // 4 - 1)) for w in (-3, 0, 3)])
+                    drop = here - at(-2)
+                    if rise < 8 or drop > 9 or drop < -4 or deep < {"small": 7, "medium": 11, "large": 17}[size]: continue
+                    q = min(rise, 16) + min(deep, 24) * .6 - abs(drop)
+                    if top is None or q > top[0]: top = (q + self.rng.f(0, 6), bx, rot)
+                return top
+            t = self.best(260, score)
+            if t:
+                s = self.add("cave", t[3], t[4], t[1], rot=t[2], size=size)
+                s.major = False
+                return s
+
+    def monument(self, near=None, stock=None):
+        """One piece of architecture on its own: on the outskirts of *near*, or far from anything."""
+        r = self.rng
+        name = (stock or pieces.Stock(r, near.biome if near else "")).draw(*((19, 19) if r.ch(.5) else (15, 15)))
+        w, d = pieces.CATALOGUE[name][1:3]
+        w, d = min(21, w + 2 * r.i(0, 3)), min(21, d + 2 * r.i(0, 3))
+        m = max(w, d) // 2
+
+        def score(x, z):
+            bx = (x - m - 9, z - m - 9, x + m + 9, z + m + 9)
+            if not self.fits(*bx, 40, 220, 0 if near else 3): return None
+            h, wet = self.h(x - m - 2, z - m - 2, x + m + 2, z + m + 2)
+            if wet.any() or np.ptp(h) > 6: return None
+            return (r.f() - np.ptp(h) * .12, bx)
+        if near:
+            x0, z0, x1, z1 = near.box
+            top = None
+            for _ in range(70):
+                a, b = r.f(8, 100), r.f(-60, 60)
+                x, z = {0: (x1 + a, near.z + b), 1: (x0 - a, near.z + b), 2: (near.x + b, z1 + a), 3: (near.x + b, z0 - a)}[r.i(0, 3)]
+                x, z = int(x), int(z)
+                s = score(x, z)
+                if s and (top is None or s[0] > top[0]): top = (*s, x, z)
+        else: top = self.best(30, score)
+        if not top: return None
+        _, bx, x, z = top
+        if near:                                                           # its front to whoever would have come to see it
+            dx, dz = near.x - x, near.z - z
+            rot = (3 if dx > 0 else 1) if abs(dx) > abs(dz) else (0 if dz > 0 else 2)
+        else: rot = r.i(0, 3)
+        for _ in range(60):
+            title = pieces.title(r, name, near)
+            if title not in self.used: break
+        self.used.add(title)
+        s = self.add("monument", x, z, bx, name=title, piece=name, size=(w, d), rot=rot, near=near)
+        s.major = False
+        return s
+
+    def lighthouse(self): return self._lesser("lighthouse", 700, (19, 19), (6, 6), 8, 2, True)
+
+    def bones(self):
+        rot = self.rng.i(0, 1)
+        f = lambda a, b: (a, b) if rot == 0 else (b, a)
+        return self._lesser("bones", 160, f(37, 16), f(32, 10), 7, 2, rot=rot)
+
+    # -- roads --------------------------------------------------------------------
+    def gates(self, s):
+        """(outer, inner) points where a road could arrive: clear of the site, and at the edge of what is built there."""
+        x0, z0, x1, z1 = s.box
+        if s.kind == "sky": return []
+        d = [(1, 0), (0, 1), (-1, 0), (0, -1)]
+        front = {0: (0, 1), 1: (-1, 0), 2: (0, -1), 3: (1, 0)}
+        if s.kind in ("castle", "fortress", "pyramid", "carved"): d = [front[s.rot]]
+        if s.kind == "hold": d = [(-front[s.rot][0], -front[s.rot][1])] + [(front[s.rot][1], front[s.rot][0]), (-front[s.rot][1], -front[s.rot][0])]
+        at = lambda dx, dz, e: ((x1 + e if dx > 0 else x0 - e) if dx else s.x, (z1 + e if dz > 0 else z0 - e) if dz else s.z)
+        deep = {"city": -11, "nether": -nether.EDGE + 5, "ruins": -14, "pyramid": -5}.get(s.kind, 0)
+        return [(at(*q, 14), at(*q, deep)) for q in d]
+
+    def summit_gate(self, s):
+        """(point, level, heading) from which a road leaves a site that stands on high ground."""
+        fx, fz = {0: (0, 1), 1: (-1, 0), 2: (0, -1), 3: (1, 0)}[s.rot]
+        q = int(s.R * .82) + 12 if s.kind == "castle" else eyrie.R + 6
+        n = int(s.R * .8) if s.kind == "castle" else eyrie.R
+        h = self.h(s.x - n, s.z - n, s.x + n, s.z + n)[0]
+        lv = max(np.percentile(h, 65), np.percentile(h, 95) - 9) if s.kind == "castle" else eyrie.level(h)
+        return (s.x + fx * q, s.z + fz * q), float(lv), survey.heading(fx, fz)
+
+    def _doorstep(self, sv, s, open_):
+        """Let a road use the ground around a summit site, outside its walls."""
+        x0, z0, x1, z1 = s.box
+        rad = s.R + 12 if s.kind == "castle" else eyrie.R + 7
+        (ax, az), _, way = self.summit_gate(s)
+        dx, dz = survey.DIRS[way]
+        lane = {sv.cell((ax + dx * k, az + dz * k)) for k in range(0, 40, 6)}
+        a, b = sv.cell((x0 - 12, z0 - 12)), sv.cell((x1 + 12, z1 + 12))
+        for i in range(max(0, a[0]), min(sv.shut.shape[0], b[0] + 1)):
+            for j in range(max(0, a[1]), min(sv.shut.shape[1], b[1] + 1)):
+                p = sv.at(i, j)
+                if not open_[i, j] and ((i, j) in lane or math.hypot(p[0] - s.x, p[1] - s.z) > rad): sv.shut[i, j] = False
+
+    def _peaks(self):
+        """Mountaintops, the most commanding first."""
+        w = self.w
+        h = ndi.uniform_filter(w.h4.astype(np.float32), 5)
+        lift = h - ndi.uniform_filter(w.h4.astype(np.float32), 70)
+        top = (ndi.maximum_filter(h, 31) == h) & (lift > 22) & (h > 88)
+        q = np.argwhere(top)
+        q = q[np.argsort(-lift[top])]
+        return [((int(i) + w.c0[0] * 4) * 4 + 2, (int(j) + w.c0[1] * 4) * 4 + 2) for i, j in q]
+
+    def eyries(self, sv, natural, n):
+        """Towers on mountaintops, kept only where a road can be brought up to them."""
+        out = []
+        for x, z in self._peaks()[:40]:
+            if len(out) >= n: break
+            bx = (x - 22, z - 22, x + 22, z + 22)
+            if not self.fits(*bx, 48, 250) or not self.fits(x - 27, z - 27, x + 27, z + 27, 318, 319, 0) or any(math.hypot(x - q.x, z - q.z) < 260 for q in self.sites if q.major or q.kind == "eyrie"): continue
+            h, wet = self.h(x - eyrie.R, z - eyrie.R, x + eyrie.R, z + eyrie.R)
+            if wet.any() or np.ptp(h) > 34: continue
+            far = self.h(x - 34, z - 34, x + 34, z + 34)[0]
+            m = far.shape[0] // 2
+            sides = [far[m - 3:m + 4, -5:].mean(), far[:5, m - 3:m + 4].mean(), far[m - 3:m + 4, :5].mean(), far[-5:, m - 3:m + 4].mean()]
+            shut = sv.shut.copy()
+            for rot in np.argsort([-v for v in sides])[:2]:                # the gentlest side
+                t = Site("eyrie", x, z, bx, rot=int(rot), R=eyrie.R)
+                self._doorstep(sv, t, natural)
+                p, y, way = self.summit_gate(t)
+                path = sv.descend(p, y, way)
+                sv.shut = shut.copy()
+                if path is None: continue
+                s = self.add("eyrie", x, z, bx, rot=int(rot), R=eyrie.R, lane=True)
+                s.major = False
+                self._shut(sv.shut, s.box, sv)
+                out.append(self._lane(s, None, path, [(*p, y)], []))
+                sv.close(path)
+                break
+        return out
+
+    def _shut(self, shut, box, sv):
+        a, b = sv.cell(box[:2]), sv.cell(box[2:])
+        shut[max(0, a[0]):b[0] + 1, max(0, a[1]):b[1] + 1] = True
+
+    def _lane(self, a, b, path, head, tail):
+        stub = [int(math.dist(e[0][:2], e[-1][:2])) if len(e) > 1 else 0 for e in (head, tail)]
+        return dict(a=a, b=b, path=survey.smooth(path, np.array(head, float), np.array(tail, float)), stub=stub, biome=self.biome)
+
+    def roads(self, spacing, pairs_too=True, towers=0):
+        """Roads up to high places first, then some between neighbouring great sites, wherever one could sensibly have run."""
+        w = self.w
+        n4 = w.h4.shape
+        shut = ~np.repeat(np.repeat(self.ok, 4, 0), 4, 1)
+        guard = np.zeros(self.ok.shape, bool)
+        i, j = np.indices(self.ok.shape)
+        for dy in (-1, 0, 1): guard |= w.prot[i, j, np.clip(self.surf + dy, 0, 23)]
+        shut |= np.repeat(np.repeat(guard, 4, 0), 4, 1)
+        natural = survey.Survey(w, shut).shut                          # closed by nature or by players, whatever is built
+        for x0, z0, x1, z1 in self.boxes:
+            shut[max(0, ((x0 - 3) >> 2) - w.c0[0] * 4):max(0, ((x1 + 3) >> 2) - w.c0[0] * 4 + 1), max(0, ((z0 - 3) >> 2) - w.c0[1] * 4):max(0, ((z1 + 3) >> 2) - w.c0[1] * 4 + 1)] = True
+        shut |= ~ndi.binary_erosion(~shut, iterations=1)
+        sv = survey.Survey(w, shut)
+        good = lambda q: sv.inside(sv.cell(q)) and not sv.shut[sv.cell(q)]
+        ground = lambda q: float(w.h4[np.clip((int(q[0]) >> 2) - w.c0[0] * 4, 0, n4[0] - 1), np.clip((int(q[1]) >> 2) - w.c0[1] * 4, 0, n4[1] - 1)])
+        out = self.eyries(sv, natural, towers)
+        if not pairs_too: return out
+        great = [s for s in self.sites if s.major]
+        # Each end: outer point, level, heading outwards, and the fixed points from the site to it.
+        ends = {}
+        for s in great:
+            if s.kind == "castle":
+                p, y, way = self.summit_gate(s)
+                self._doorstep(sv, s, natural)
+                ends[s] = [(p, y, way, [(*p, y)])]
+            else:
+                ends[s] = [(p, ground(p), survey.heading(p[0] - q[0], p[1] - q[1]), [(*q, ground(q)), (*p, ground(p))]) for p, q in self.gates(s) if good(p)]
+        room = {s: min(2, len(ends[s])) for s in great}
+
+        def join(a, b):
+            e, f = min(((e, f) for e in ends[a] for f in ends[b]), key=lambda t: math.dist(t[0][0], t[1][0]))
+            if math.dist(e[0], f[0]) < 60: return False
+            path = sv.link(e[0], e[1], e[2], f[0], f[1], f[2])
+            if path is None: return False
+            wet = np.array([sv.wet[sv.cell(q)] for q in path[:, :2]])
+            lab, n = ndi.label(wet)
+            if wet.mean() > .4 or (n and np.bincount(lab)[1:].max() * survey.CELL > 180): return False      # nobody bridged a sea
+            for s, t in ((a, e), (b, f)):
+                room[s] -= 1; ends[s].remove(t)
+                if s.kind == "castle": s.lane = True
+            out.append(self._lane(a, b, path, e[3], f[3][::-1]))
+            sv.close(path)
+            return True
+        near = lambda a: sorted((b for b in great if b is not a and room[b] > 0), key=lambda b: math.hypot(a.x - b.x, a.z - b.z))
+        for s in great:                                                # a castle on a height always has its road
+            if s.kind != "castle" or not room[s]: continue
+            p, y, way, head = ends[s][0]
+            around = self.h(max(s.x - 260, w.c0[0] * 16), max(s.z - 260, w.c0[1] * 16), s.x + 260, s.z + 260)[0]
+            if y - np.percentile(around, 12) < 28: continue
+            if self.rng.ch(.6) and any(join(s, b) for b in near(s)[:2] if math.hypot(s.x - b.x, s.z - b.z) < spacing * 1.4): continue
+            path = sv.descend(p, y, way)
+            if path is None: continue
+            room[s] = 0; s.lane = True
+            out.append(self._lane(s, None, path, head, []))
+            sv.close(path)
+        pairs = sorted((math.hypot(a.x - b.x, a.z - b.z), i, j) for i, a in enumerate(great) for j, b in enumerate(great) if i < j)
+        for d, i, j in pairs:
+            a, b = great[i], great[j]
+            if d > spacing * 1.7 or room[a] < 1 or room[b] < 1 or not self.rng.ch(.5): continue
+            join(a, b)
+        return out
+
+    def plan(self, spacing=SPACING, only=None):
+        """Scatter the great sites the way the game scatters End cities.
+
+        The world is cut into squares *spacing* blocks wide. Each square gets at most one great site, kept out of its
+        far edge so that neighbours are never closer than SEPARATION of the spacing. A square with no fitting land stays wild.
+        """
+        w = self.w
+        kinds = [k for k in GREAT if not only or k in only]
+        lone = not only or len(kinds) > 1                                     # asked for by itself, it may come as often as it likes
+        if lone and "nether" in kinds and not only and not self.rng.ch(INCURSION): kinds.remove("nether")
+        room = int(spacing * (1 - SEPARATION))
+        self.apart = spacing * SEPARATION
+        ox, oz = self.rng.i(0, spacing - 1), self.rng.i(0, spacing - 1)
+        x0, z0 = w.c0[0] * 16, w.c0[1] * 16
+        x1, z1 = x0 + w.full.shape[0] * 16, z0 + w.full.shape[1] * 16
+        cells = [(a * spacing + ox, b * spacing + oz) for a in range((x0 - ox) // spacing, (x1 - ox) // spacing + 1)
+                 for b in range((z0 - oz) // spacing, (z1 - oz) // spacing + 1)] if kinds else []
+        built, variants = {k: 0 for k in kinds}, self.rng.shuffled(["lava", "city"])
+
+        def attempt(window):
+            self.window = window
+            if not self._candidates().size: return False
+            # The kind most overdue goes first, so even a small world gets variety. Some kinds fit almost anywhere;
+            # rather than let them fill every gap, give up after a few and leave that square wild.
+            order = sorted(kinds, key=lambda k: (built[k] + self.rng.f(0, .9)) / GREAT[k])
+            x0_, z0_ = (window[0] + room // 2, window[1] + room // 2) if window else (0, 0)
+            if "pyramid" in kinds and window and "jungle" in self.biome(x0_, z0_) and built["pyramid"] <= min(built.values()) + 1:
+                order.sort(key=lambda k: k != "pyramid")          # jungle is too rare to spend on a castle
+            if "carved" in kinds and window and built["carved"] < max(1, len(cells) // 12):
+                order.sort(key=lambda k: k != "carved")           # so are mountains tall enough to live in
+            if lone and built.get("nether") and "nether" in order: order.remove("nether")
+            for kind in order[:5]:
+                got = (self.pit(variants[built["pit"] % 2]) or self.pit(variants[(built["pit"] + 1) % 2])) if kind == "pit" else getattr(self, kind)()
+                if got:
+                    built[kind] += 1
+                    self.great.append((got.x, got.z))
+                    return True
+            return False
+        if "carved" in kinds and len(cells) > 6:           # few mountains will do, so one is claimed before the grid can miss them all
+            got = self.carved()
+            if got: built["carved"] += 1; self.great.append((got.x, got.z))
+        for x, z in self.rng.shuffled(cells):
+            if len(cells) > 6 and self.rng.ch(WILD): continue
+            attempt((x, z, x + room, z + room))
+        if kinds and not self.sites: attempt(None)       # a tiny world still deserves one
+        self.window = None
+        lanes, n = [], self.ok.sum() / 4000 * EYRIES * (SPACING / spacing) ** 2
+        if not only or only & {"road", "eyrie"}:
+            lanes = self.roads(spacing, not only or "road" in only, max(1, round(n)) if not only or "eyrie" in only else 0)
+        built_on = len(self.boxes)
+        for q in lanes:
+            P = q["path"]
+            P = P[q["stub"][0]:len(P) - q["stub"][1]]
+            for k in range(0, len(P), 24):
+                t = P[k:k + 25]
+                self.boxes.append((int(t[:, 0].min()) - 9, int(t[:, 1].min()) - 9, int(t[:, 0].max()) + 9, int(t[:, 1].max()) + 9))
+        self.lanes = self.boxes[built_on:]                              # lesser finds may stand close to a road, but not on it
+        if not only or "monument" in only:
+            for s in [s for s in self.sites if s.major and s.kind in AROUND]:
+                stock = pieces.Stock(self.rng, s.biome)
+                for _ in range(self.rng.i(*AROUND[s.kind])): self.monument(s, stock)
+        for kind, per in LESSER.items():
+            if only and kind not in only: continue
+            n = self.ok.sum() / 4000 * per * (SPACING / spacing) ** 2      # 4000 chunks is about 1000 x 1000 blocks
+            for _ in range(int(n) + (self.rng.f() < n % 1)): getattr(self, kind)()
+        return self.sites, lanes
+
+
+BUILD = {"city": city.build, "nether": nether.build, "hold": hold.build, "pit": pit.build, "castle": castle.build, "small": small.build,
+         "ruins": foundations.build, "fortress": fortress.build, "carved": carved.build, "pyramid": pyramid.build, "sky": sky.build, "tree": giants.tree,
+         "hut": hermit.build, "cave": cave.build, "bones": giants.bones, "eyrie": eyrie.build, "lighthouse": giants.lighthouse, "monument": pieces.build}
