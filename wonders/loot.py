@@ -49,7 +49,7 @@ def barrel_loot(seed, kind, x, y, z):
 
 # About the most a place may hold, however many rooms it has: (chests, barrels). Finding one should still feel like something.
 MOST = {"city": (22, 12), "carved": (22, 12), "sky": (15, 9), "castle": (14, 8), "fortress": (15, 8), "hold": (13, 8), "ruins": (10, 4), "pit": (10, 4), "nether": (18, 6), "pyramid": (8, 2),
-        "tree": (6, 2), "lighthouse": (4, 1), "eyrie": (3, 2), "cave": (3, 5), "small": (2, 2), "monument": (1, 1), "bones": (2, 1), "hut": (1, 2), "road": (1, 1)}
+        "tree": (6, 2), "lighthouse": (4, 1), "eyrie": (3, 2), "cave": (3, 5), "small": (2, 2), "monument": (1, 1), "marvel": (3, 2), "bones": (2, 1), "hut": (1, 2), "road": (1, 1)}
 PRIZE = ("rich", "deep", "spoils", "war")
 # How dangerous a place is decides what it is worth. 0: villagers live there. 1: ordinary. 2: traps, depths or a raider stronghold. 3: the worst of them.
 SHARE = {0: .85, 1: 1, 2: 1, 3: 1.15}                      # of MOST

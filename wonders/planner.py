@@ -2,7 +2,7 @@
 import math
 import numpy as np
 from scipy import ndimage as ndi
-from . import lore
+from . import lore, marvels
 from .world import YMIN, WorldError
 from .gen import aqueduct as aq_gen, carved, castle, cave, city, eyrie, fortress, foundations, giants, hermit, hold, nether, pieces, pit, pyramid, roads, sky, small, stairs, survey
 
@@ -13,6 +13,7 @@ SEPARATION = 11 / 20
 # Lesser finds per 1000 x 1000 blocks. Lighthouses need a coast, so most tries at one come to nothing.
 LESSER = {"small": 3, "hut": 5, "cave": 1.6, "bones": .5, "lighthouse": .5, "monument": 2}
 AROUND = {"city": (4, 7), "carved": (2, 4), "ruins": (2, 4), "castle": (1, 3), "fortress": (0, 1), "hold": (0, 2), "pyramid": (0, 2), "tree": (0, 1)}      # monuments near each
+MARVELS = .95                                 # one-of-a-kind sights per 1000 x 1000 blocks; at least three, and never the same one twice in a world
 EYRIES = .4                                   # mountain towers per 1000 x 1000 blocks, where there are mountains
 # How often each great kind should turn up relative to the others.
 GREAT = {"city": 1.1, "hold": 1, "pit": 1, "castle": 1, "ruins": 1, "fortress": 1, "carved": 1.2, "pyramid": 1.2, "sky": .55, "tree": .6, "nether": .6}
@@ -32,7 +33,7 @@ class Site:
 class Planner:
     def __init__(self, world, rng, near=None, radius=None):
         self.w, self.rng = world, rng
-        self.sites, self.boxes, self.used = [], [], set()
+        self.sites, self.boxes, self.used, self.shown = [], [], set(), set()      # shown: marvels an earlier run put here
         # Centres of great sites, earlier runs included. Spawn counts as one: the first great thing should take a walk to find.
         self.great, self.apart, self.window = [tuple(near)] if near else [], 0, None
         self._cand, self.hm, self.lanes, self._tops = (0, None), None, [], None
@@ -488,6 +489,42 @@ class Planner:
         f = lambda a, b: (a, b) if rot == 0 else (b, a)
         return self._lesser("bones", 160, f(37, 16), f(32, 10), 7, 2, rot=rot)
 
+    def marvels(self, n):
+        """Up to n different one-of-a-kind sights, each on the best ground for it and well away from the others."""
+        r, w, at = self.rng, self.w, []
+        cat = marvels.CATALOGUE
+        for key in sorted((k for k in cat if k not in self.shown), key=lambda k: -r.f() ** (1 / cat[k].weight)):
+            if len(at) >= n: break
+            m = cat[key]
+            M, inner = m.size, max(8, int(m.size * .62))
+
+            def score(x, z):
+                if m.biome and not any(b in self.biome(x, z) for b in m.biome): return None
+                if any(math.hypot(x - q[0], z - q[1]) < 230 for q in at) or self.great and math.hypot(x - self.great[0][0], z - self.great[0][1]) < 110: return None
+                bx = (x - M, z - M, x + M, z + M)
+                if not self.fits(*bx, 40, 110, 1): return None
+                h, wet = self.h(*bx)
+                mid, midwet = self.h(x - inner, z - inner, x + inner, z + inner)
+                if h.max() + m.rise > 312: return None
+                q = r.f(0, 6)
+                if m.at in ("shallow", "sea"):
+                    deep = 62 - float(np.median(mid))
+                    if midwet.mean() < .97 or wet.mean() < .85 or not m.depth[0] <= deep <= m.depth[1] or 62 - mid.max() < min(4, m.depth[0] - 1): return None
+                    q -= np.ptp(mid) * .3 + (deep * .25 if m.at == "shallow" else 0)
+                elif m.at == "flat":
+                    rough = np.percentile(mid, 95) - np.percentile(mid, 5)
+                    if midwet.mean() > .01 or wet.mean() > .12 or rough > m.slope or np.median(mid) < 62 or np.median(mid) - h.min() > 16: return None
+                    q -= rough
+                elif m.at == "shore":
+                    if not .25 < midwet.mean() < .7 or 62 - mid.min() > m.depth[1] or mid.max() > 62 + m.slope: return None
+                lo = int(np.percentile(mid, 5)) - m.down
+                return (q, bx) if self.fits(*bx, lo, int(h.max()) + m.rise, 1) else None
+            t = self.best(900 if m.biome or m.at in ("sea", "shallow") else 350, score)
+            if t:
+                s = self.add("marvel", t[2], t[3], t[1], name=m.title, piece=key, M=M, rot=r.i(0, 3))
+                s.major = False
+                at.append((s.x, s.z))
+
     # -- roads --------------------------------------------------------------------
     def gates(self, s):
         """(outer, inner) points where a road could arrive: clear of the site, and at the edge of what is built there."""
@@ -689,6 +726,9 @@ class Planner:
                 t = P[k:k + 25]
                 self.boxes.append((int(t[:, 0].min()) - 9, int(t[:, 1].min()) - 9, int(t[:, 0].max()) + 9, int(t[:, 1].max()) + 9))
         self.lanes = self.boxes[built_on:]                              # lesser finds may stand close to a road, but not on it
+        if not only or "marvel" in only:
+            n = self.ok.sum() / 4000 * MARVELS * (SPACING / spacing) ** 2
+            self.marvels(99 if only and len(only) == 1 else max(3, int(n) + (self.rng.f() < n % 1)))
         if not only or "monument" in only:
             for s in [s for s in self.sites if s.major and s.kind in AROUND]:
                 stock = pieces.Stock(self.rng, s.biome)
@@ -702,4 +742,4 @@ class Planner:
 
 BUILD = {"city": city.build, "nether": nether.build, "hold": hold.build, "pit": pit.build, "castle": castle.build, "small": small.build,
          "ruins": foundations.build, "fortress": fortress.build, "carved": carved.build, "pyramid": pyramid.build, "sky": sky.build, "tree": giants.tree,
-         "hut": hermit.build, "cave": cave.build, "bones": giants.bones, "eyrie": eyrie.build, "lighthouse": giants.lighthouse, "monument": pieces.build}
+         "hut": hermit.build, "cave": cave.build, "bones": giants.bones, "eyrie": eyrie.build, "lighthouse": giants.lighthouse, "monument": pieces.build, "marvel": marvels.build}

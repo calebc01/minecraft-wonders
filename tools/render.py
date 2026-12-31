@@ -26,6 +26,7 @@ class Tex:
 
     def find(self, name, top):
         n = re.sub(r"^waxed_", "", name)
+        if name.endswith("hyphae"): n = n.replace("hyphae", "stem")
         n = {"water": "water_still", "lava": "lava_still", "magma_block": "magma", "snow": "snow", "cut_copper": "cut_copper"}.get(n, n)
         c = []
         base = re.sub(r"_(stairs|slab|wall|fence|fence_gate|carpet|pane|button)$", "", n)
@@ -36,7 +37,7 @@ class Tex:
         for b in c:
             if b in self.names: return b
         return {"chest": "oak_planks", "decorated_pot": "terracotta", "skeleton_skull": "bone_block_side", "spawner": "spawner", "grass_block": "grass_block_top",
-                "iron_bars": "iron_bars", "suspicious_gravel": "gravel"}.get(n)
+                "iron_bars": "iron_bars", "campfire": "campfire_log_lit", "waxed_copper_bulb": "copper_bulb_lit", "redstone_wire": "redstone_dust_dot", "farmland": "farmland_moist", "bell": "gold_block", "dragon_egg": "obsidian", "honey_block": "honey_block_top", "suspicious_gravel": "gravel"}.get(n)
 
     def get(self, name, top):
         k = (name, top)
@@ -203,7 +204,7 @@ class Scene:
             q = boxes(i); self.nb[i] = len(q); self.bx[i, :len(q)] = q
             nm = STATES[i][0]
             self.tex[i] = self.T.get(nm, False), self.T.get(nm, True)
-            self.aok[i] = is_full[i] or nm in ("water", "lava") or nm.endswith(("_slab", "_stairs", "_wall", "_fence"))
+            self.aok[i] = is_full[i] and not nm.endswith("glass") or nm in ("water", "lava") or nm.endswith(("_slab", "_stairs", "_wall", "_fence"))
             self.glow[i] = GLOW.get(nm, 0) if dict(STATES[i][1]).get("lit", "true") == "true" else 0
         op = is_full[self.a] & ~is_leaf[self.a]
         self.light = self.glow[self.a].astype(np.int8); spread(self.light, op, 0)

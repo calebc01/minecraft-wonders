@@ -16,7 +16,7 @@ from .voxel import Rng
 from .world import World, WorldError, check_not_open
 
 LABEL = {"city": "City", "ruins": "Fallen city", "hold": "Dwarf-hold", "castle": "Castle", "pit": "Great pit", "nether": "Nether city", "fortress": "Fortress", "pyramid": "Pyramid",
-         "sky": "Sky city", "tree": "World tree", "small": "Ruin", "hut": "Hermit hut", "cave": "Cave dwelling", "carved": "Mountain city", "bones": "Bones", "lighthouse": "Lighthouse", "eyrie": "Mountain tower", "monument": "Monument", "road": "Road"}
+         "sky": "Sky city", "tree": "World tree", "small": "Ruin", "hut": "Hermit hut", "cave": "Cave dwelling", "carved": "Mountain city", "bones": "Bones", "lighthouse": "Lighthouse", "eyrie": "Mountain tower", "monument": "Monument", "marvel": "Marvel", "road": "Road"}
 RECORD = "wonders.json"
 
 
@@ -65,6 +65,7 @@ def run(path, seed=None, spacing=SPACING, radius=None, only=None, protect=10, lo
         for r in old:
             pl.boxes += [tuple(b) for b in r["boxes"]]
             pl.used |= {s["name"] for s in r["sites"]}
+            pl.shown |= {s["info"]["kind"] for s in r["sites"] if s["kind"] == "marvel"}
             pl.great += [(s["entrance"][0], s["entrance"][2]) for s in r["sites"] if s["kind"] in GREAT]
     sites, lanes = pl.plan(spacing, only)
     if not sites:
@@ -87,7 +88,7 @@ def run(path, seed=None, spacing=SPACING, radius=None, only=None, protect=10, lo
         if w.cut > cut: info["cut"] = w.cut - cut
         for q, v in ctx.stats.items(): total[q] = total.get(q, 0) + v
         e = s.entrance
-        if s.major:
+        if s.major or s.kind == "marvel":
             log(f"  [{k + 1}/{len(sites)}] {LABEL[s.kind]:<12}{s.name:<24} X {e[0]:>6} Y {e[1]:>4} Z {e[2]:>6}   {blocks:>9,} blocks  {time.time() - t:.0f}s")
         out.append(dict(kind=s.kind, name=s.name, entrance=[int(v) for v in e], blocks=blocks, info=info, **ctx.stats))
     built = []

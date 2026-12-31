@@ -6,7 +6,7 @@ A Python tool that rewrites a Minecraft Java world to give it more to discover: 
 ![Lost cities, dwarf-halls, lava caverns and castles](docs/cities-and-depths.jpg)
 
 *Pictures here come from the project's own preview renderer, not from in-game screenshots.
-More: [landmarks](docs/landmarks.jpg), [mountain cities](docs/mountain-cities.jpg), [mountain roads](docs/mountain-roads.jpg).*
+More: [one-of-a-kind sights](docs/one-of-a-kind.jpg), [landmarks](docs/landmarks.jpg), [mountain cities](docs/mountain-cities.jpg), [mountain roads](docs/mountain-roads.jpg).*
 
 [What it adds](#what-it-adds) | [Run it](#run-it) | [Who lives there](#who-lives-there) | [How it works](#how-it-works) | [Good to know](#good-to-know)
 
@@ -26,6 +26,9 @@ More: [landmarks](docs/landmarks.jpg), [mountain cities](docs/mountain-cities.jp
   open shafts, twin stairs, stepwells, spiral stairs, grand stairs, timbered shafts, plunge pools and others. Each level was something once: tombs, barracks, gardens, mines...
 - **Nether cities** that came up through the ground: Nether stone, scorched land all round, and a giant working portal on the plaza.
   Rare: about one world in three has one, and never more than one. Under those held by piglins, rough tunnels run to the nearest gold, which is gone; other ores are left alone.
+- **One-of-a-kind sights**: 60 strange things, no more than one of each in a world: a whale with a village on her back, a crashed starship with its lights still flashing
+  at the end of its furrow, a broken galleon, a beanstalk, a crab wearing a castle, a piano you can play by walking on it, a wave that stopped. A 3000-block world gets about nine, chosen to suit
+  the land and never repeated, so two worlds rarely share many. Each has its own story to read and at most three chests, and books elsewhere hint at where some of them are.
 - **Monuments**: 46 kinds of building and statue (chapels, mosques, pagodas, temples, tombs, colossal figures, windmills, observatories...). They stand among the houses of
   cities, on their outskirts, and now and then alone in the wild. Each city leans toward one or two traditions, which also decide whether a cathedral, grand mosque,
   pantheon or great temple stands on its plaza. Arches, wayside shrines, statues and graves line the roads. All of it decays like its neighbors.
@@ -89,7 +92,7 @@ Huts and small ruins are scattered thinly in between. Use `--spacing 1000` for r
 | `--size 3000` | First generate a square of land this many blocks across |
 | `--spacing 640` | Typical blocks between great sites; larger is rarer |
 | `--radius 800` | Only build this close to spawn |
-| `--only city,road` | Only these kinds: city, ruins, hold, castle, pit, fortress, carved (mountain city), pyramid, sky, nether, tree, monument, small, hut, cave, bones, lighthouse, eyrie, road |
+| `--only city,road` | Only these kinds: city, ruins, hold, castle, pit, fortress, carved (mountain city), pyramid, sky, nether, tree, marvel (one-of-a-kind sights), monument, small, hut, cave, bones, lighthouse, eyrie, road |
 | `--loot 0.5` | Fewer chests and filled barrels; higher for more. Every kind of place has a cap, however many rooms it has (about 22 chests in a city, 18 in a Nether city, 15 in a fortress or sky city, 14 in a castle, 1 to 4 in small places), and this scales the cap too |
 | `--people 0.5` | Fewer places lived in; `0` leaves the whole world empty, mostly in ruins |
 | `--no-spawners` | No monster spawners (raiders still appear; use `--people 0` for none) |
@@ -168,6 +171,9 @@ so you can spot it, disarm it, or set it off from a distance. With `--no-spawner
 `pip install numba pillow`, then:
 
 - `python tools/walk.py WORLD [ORIGINAL]` walks every site like a player and reports chests it cannot reach.
+- `python tools/loadcheck.py WORLD` reads the changed land with Minecraft's own code and reports anything it dislikes.
+- `python tools/books.py WORLD` checks that no book repeats and that each great site has one clue book.
+- `python tools/engine.py WORLD` and `python tools/alive.py WORLD` run a scratch copy in the real game engine, to see what changes and how the villagers fare. They write to the world, so never use one you play.
 - `tools/render.py` draws previews using the game's own textures.
 
 ---

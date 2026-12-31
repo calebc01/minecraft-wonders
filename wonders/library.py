@@ -5,7 +5,7 @@ to another, and fills some of the rest with tales and hermits' notes. No tale, n
 """
 import json
 import re
-from . import lives, lore, mysteries, nbt
+from . import marvels, lives, lore, mysteries, nbt
 from .tales import TALES
 from .voxel import Rng
 from .world import STATES, Canvas
@@ -278,6 +278,7 @@ class Scribe:
         self.rng, self.dv, self.sites = rng, dv, sites
         self.major = [s for s in sites if s.major]
         self.pointed, self.people = {}, set()
+        self.sights = [s for s in sites if s.kind == "marvel"]              # each is hinted at once, in the nearest clue book to spare
         deck = lambda n, c, e=False: Deck(rng, used, n, c, e)
         self.opening, self.fall, self.star = deck("open", OPENINGS, True), deck("fall", FALLS, True), deck("star", STARS, True)
         self.wild = {k: deck("wild-" + k, v, True) for k, v in WILD.items()}
@@ -329,12 +330,21 @@ class Scribe:
             them = state(o)
             pages.append((self.live["road", them] if them else self.road).draw().format(to=self.full(o), way=lore.bearing(s, o), far=int(far), at=f"X {round(o.x, -1)}, Z {round(o.z, -1)}"))
             pages.append((self.live["why", "strong" if getattr(o, "level", 0) > 2 else them] if them else self.why[o.kind]).draw())
+        see = min(self.sights, key=lambda q: (q.x - s.x) ** 2 + (q.z - s.z) ** 2, default=None)
+        if see and ((see.x - s.x) ** 2 + (see.z - s.z) ** 2) ** .5 < 1500:
+            self.sights.remove(see)
+            t = marvels.CATALOGUE[see.piece].hint.format(way=lore.bearing(s, see))
+            pages.append(t[0].upper() + t[1:])
         if secret: pages.append(self.secret[secret].draw().format(**f))
         pages.append((self.live["part", folk] if folk else self.parting).draw() + f"\n\n- {who}")
         short = re.sub("^the ", "", s.name)
         t = (self.live["title", folk] if folk else self.title).draw(lambda t: len(t.format(name=short)) <= 32)
         title = t.format(name=short) if t else short
         return self.item(title, who, pages)
+
+    def marvel(self, s):
+        """The only book that will ever be found at one of the one-of-a-kind sights."""
+        return self.item(*marvels.CATALOGUE[s.piece].book)
 
     def mystery(self, s):
         """What was left behind in a place that is empty and should not be: three accounts of a great one, one of a small."""
@@ -444,6 +454,11 @@ def bind(world, seed, entries, sites, used):
             for book in scribe.mystery(s) if mine else []:
                 if not mine: world.log(f"  Note: part of the mystery of {s.name} has no place to lie"); break
                 put(n, mine.pop(0), book)
+        if s.kind == "marvel":
+            lect = [q for q in mine if q[1] is None] or mine
+            if lect: mine.remove(lect[0]); put(n, lect[0], scribe.marvel(s))
+            for q in mine: discard(q)
+            mine = []
         slots[n] = rng.shuffled(mine)
     # Tales are dealt round by round, so a small stock is shared out between sites.
     order = rng.shuffled(range(len(entries)))

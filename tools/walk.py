@@ -8,7 +8,7 @@ import numpy as np
 from numba import njit
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 from wonders.blocks import Table, STATES, is_air, is_plant
-from wonders.world import World, Canvas, YMIN
+from wonders.world import World, Canvas, WorldError, YMIN
 from wonders.voxel import Rng
 
 OPEN = ("water", "ladder", "vine", "torch", "wall_torch", "rail", "cobweb", "candle", "lantern", "soul_lantern", "seagrass", "kelp", "kelp_plant", "tall_seagrass", "glow_lichen")
@@ -38,6 +38,13 @@ def flood(p, c, tall, sx, sy, sz):
             if 1 < q[1] < ny - 3 and p[q[0], q[1], q[2]] and p[q[0], q[1] + 1, q[2]] and not seen[q[0], q[1], q[2]]:
                 seen[q[0], q[1], q[2]] = 1; st.append(q)
     return seen
+
+
+class Partial(World):
+    """A world that may be smaller than the one it is compared with: land it lacks counts as empty."""
+    def chunk(self, cx, cz):
+        try: return super().chunk(cx, cz)
+        except WorldError: return {"sections": (9, (10, []))}
 
 
 def check(a):
@@ -73,7 +80,7 @@ def check(a):
     names = np.array([n == "chest" for n, _ in STATES] + [False] * 500)
     ch = np.argwhere(names[A])
     if len(sys.argv) > 2:
-        w0 = World(sys.argv[2], lambda *_: 0)
+        w0 = Partial(sys.argv[2], lambda *_: 0)
         old = names[Canvas(w0, Rng(0), bx[0], bx[1], bx[2], bx[3]).arr]
         dx, dz = c.o[0] - (bx[0] >> 4) * 16, c.o[2] - (bx[1] >> 4) * 16
         ch = np.array([q for q in ch.tolist() if not (0 <= q[0] + dx < old.shape[0] and 0 <= q[2] + dz < old.shape[2] and old[q[0] + dx, q[1], q[2] + dz])] or np.zeros((0, 3), int))

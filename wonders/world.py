@@ -581,9 +581,8 @@ class Canvas(Vox):
         for key in ("block_ticks", "fluid_ticks"):
             t = nbt.get(c, key, default=(0, []))[1]
             keep = [e for e in t if not touched(e)]
-            if key == "fluid_ticks":
-                keep += [{"i": nbt.s("minecraft:" + f), "x": nbt.i(x), "y": nbt.i(y), "z": nbt.i(z), "t": nbt.i(5),
-                          "p": nbt.i(0)} for x, y, z, f in ticks]
+            keep += [{"i": nbt.s("minecraft:" + f), "x": nbt.i(x), "y": nbt.i(y), "z": nbt.i(z), "t": nbt.i(5),
+                      "p": nbt.i(0)} for x, y, z, f in ticks if (f in ("water", "lava")) == (key == "fluid_ticks")]
             c[key] = nbt.lst(nbt.COMPOUND, keep)
         w.dirty.add((cx, cz))
 

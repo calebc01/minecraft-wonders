@@ -106,7 +106,7 @@ class Vox:
         return i == KEEP or bool(is_air[i])
 
     def tick(self, x, y, z, fluid):
-        """Ask the game to flow this fluid block when the chunk first loads."""
+        """Ask the game to flow this fluid, or wake this circuit, when the chunk first loads."""
         self.ticks[(x, y, z)] = fluid
 
     # -- volumes ----------------------------------------------------------
