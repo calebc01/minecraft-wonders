@@ -237,7 +237,7 @@ def fair(v, r):
 
 @marvel("monolith", "the Monolith", 26, "flat", None, 12, rise=60, down=30, weight=1.3,
         hint="A black door stands {way} of here with no wall round it. Birds won't fly over it. They walk.",
-        book=("Measurements", "Surveyor Ott", [
+        book=("One, Four, Nine", "Surveyor Ott", [
             "Height, nine rods. Breadth, four. Depth, one. I measured it three times, and it was exact three times.",
             "On the fourth day I measured my own hut, my bed and my left hand. One, four, nine. One, four, nine.",
             "I have come to think that it was already here, and that it was the world that arrived."]))

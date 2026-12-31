@@ -79,8 +79,9 @@ def check(a):
     if seen is None: return s["kind"], s["name"], "no start"
     names = np.array([n == "chest" for n, _ in STATES] + [False] * 500)
     ch = np.argwhere(names[A])
-    if len(sys.argv) > 2:
-        w0 = Partial(sys.argv[2], lambda *_: 0)
+    old_world = [a for a in sys.argv[2:] if a != "-v"]
+    if old_world:
+        w0 = Partial(old_world[0], lambda *_: 0)
         old = names[Canvas(w0, Rng(0), bx[0], bx[1], bx[2], bx[3]).arr]
         dx, dz = c.o[0] - (bx[0] >> 4) * 16, c.o[2] - (bx[1] >> 4) * 16
         ch = np.array([q for q in ch.tolist() if not (0 <= q[0] + dx < old.shape[0] and 0 <= q[2] + dz < old.shape[2] and old[q[0] + dx, q[1], q[2] + dz])] or np.zeros((0, 3), int))
