@@ -171,7 +171,7 @@ def turf(c, x, g, z):
 def pave(c, r, st, x, z, o, y, lost, g, half, care):
     """One column of the roadway: bring the ground to its level, then lay what is left of the paving."""
     r.wear = .1 if care > .6 else 1.0                              # sound stone where someone sees to it
-    for k in range(max(g + 1, y - 12), y):
+    for k in range(g + 1, y):
         if soft(c, x, k, z): c.set(x, k, z, "dirt" if y - g < 5 else st.wall)
     for k in (y - 1, y - 2):                                         # never pave over a hollow
         if c.air(x, k, z) or is_fluid[c.get(x, k, z)]: c.set(x, k, z, st.wall)
@@ -203,7 +203,7 @@ def verge(c, r, st, x, z, o, y, i, g, drop, bite, stats):
                 if soft(c, x, k, z): c.set(x, k, z, st.trim if i % 9 == 0 and k == top else st.wall)
         elif y - g > 3:                                              # built out over the slope
             stats["wall"] += 1
-            for k in range(max(g - 2, y - 40), y + 1):
+            for k in range(g - 2, y + 1):
                 if soft(c, x, k, z): c.set(x, k, z, full_stair(st) if k == y else st.wall)
             if not ruined: c.set(x, y + 1, z, st.trim if i % 9 == 0 else st.fence)
             if i % 36 == 0 and not ruined: c.set(x, y + 2, z, "lantern")
@@ -214,7 +214,7 @@ def verge(c, r, st, x, z, o, y, i, g, drop, bite, stats):
         elif g == y and r.ch(.3): c.set(x, y, z, st.trim)
     elif drop > 3:
         if o < EDGE + 1 and i % 9 < 2 and y - g > 4:                  # buttresses
-            for k in range(max(g - 2, y - 40), y - 1):
+            for k in range(g - 2, y - 1):
                 if soft(c, x, k, z): c.set(x, k, z, st.wall)
     elif g < (top := y - math.ceil((o - EDGE) / 1.6)) and drop > 0 and y - g < 7:
         for k in range(g + 1, top): c.set(x, k, z, "dirt")
@@ -243,7 +243,7 @@ def deck(c, ctx, st, x, z, o, s, y, q, n, fallen, k, bed, half, care):
     r.wear = .1 if care > .6 else 1.0
     bay, u = min(q // SPAN, max(0, n // SPAN - 1)), q % SPAN
     pier = u in (0, 1) or q >= n - 2
-    if pier: c.box(x, max(bed - 2, y - 70), z, x, y - 1, z, st.wall)
+    if pier: c.box(x, bed - 2, z, x, y - 1, z, st.wall)
     t = (u - (SPAN + 1) / 2) / (SPAN / 2)
     gone, side = fallen.get((k, bay), (0, 0))
     if gone and not pier and abs(t) < gone * (1 + .25 * math.sin(x * 2.1 + z * 3.3)) and (not side or (s == side and o > .8)):

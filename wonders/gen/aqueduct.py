@@ -35,7 +35,7 @@ def build(world, ctx, site, st=None):
     breaks = set()
     for _ in range(r.i(1, 2)):
         if bays > 8 and r.wear > .7: breaks.add(r.i(4, bays - 4))
-    changed, step = 0, 66
+    changed, step, tallest = 0, 66, 0
     for s0 in range(0, len(P), step):
         seg = range(s0, min(len(P), s0 + step))
         xs, zs = [P[i][0] for i in seg], [P[i][1] for i in seg]
@@ -56,8 +56,10 @@ def build(world, ctx, site, st=None):
             bend = corner is not None and abs(i - corner) <= 3
             gy = [int(g[x + (0 if along == "x" else o) - c.o[0], z + (o if along == "x" else 0) - c.o[2]]) for o in range(-2, 3)]
             low = min(gy)
-            tall = D - low
+            tallest = max(tallest, D - low)
             pier = u >= 4 or bend
+            # A pier has one footing: the arch of a city gate under part of it is not the ground.
+            foot = min(low, int(g[x - 2 - c.o[0]:x + 3 - c.o[0], z - 2 - c.o[2]:z + 3 - c.o[2]].min())) if pier else low
             broken = k in breaks and u <= 3 and not bend
             for o in range(-2, 3):
                 qx, qz = (x, z + o) if along == "x" else (x + o, z)
@@ -69,12 +71,12 @@ def build(world, ctx, site, st=None):
                 if gy[o + 2] > D + 3 and abs(o) < 2: put(D + 4, D + 4, st.wall)
                 rr = 3.5
                 rise = int(math.sqrt(max(0, rr * rr - u * u)))
-                for tier in range(4):              # stacked arcades
+                for tier in range(max(0, D - 2 - foot) // 15 + 1):      # stacked arcades, as many as it takes to reach the ground
                     ty = D - 2 - tier * 15
-                    if ty < low: break
+                    if ty < foot: break
                     if abs(o) == 2 and tier == 0: continue
                     if pier:
-                        put(max(low - 3, ty - 15), ty, st.wall if (u + abs(o)) % 3 else st.pillar) if abs(o) < 2 or tier else None
+                        put(max(foot - 3, ty - 15), ty, st.wall if (u + abs(o)) % 3 else st.pillar) if abs(o) < 2 or tier else None
                     else:
                         deck = ty - (3 - rise) - 0
                         put(max(deck, low - 2), ty, st.wall)
@@ -90,6 +92,11 @@ def build(world, ctx, site, st=None):
                     put(D, D, "water")
                     if (i // span) and lev[k - 1] > D and i % span == 0 and abs(o) < 2:
                         pass
+            if pier and i < stop and D - 32 > low:  # the tallest piers are buttressed at the foot
+                for o in (-3, 3):
+                    qx, qz = (x, z + o) if along == "x" else (x + o, z)
+                    f = int(g[qx - c.o[0], qz - c.o[2]])
+                    if f < D - 32: c.box(qx, f - 2, qz, qx, D - 33, qz, st.wall); c.set(qx, D - 32, qz, full(st.stair))
             if broken and u == 3:                   # water pours out of the break
                 for o in (-1, 0, 1):
                     q = P[i - 1] if i % span < span // 2 else P[i + 1]
@@ -98,7 +105,7 @@ def build(world, ctx, site, st=None):
                 if low < D - 8: rubble(c, x, low + 1, z, 4, st.rubble)
         if s0 == 0: spring_pool(c, ctx, st, P[0], top)
         changed += c.commit()
-    return changed, dict(length=len(P), drop=top - end, spring=(P[0][0], top, P[0][1]))
+    return changed, dict(length=len(P), drop=top - end, spring=(P[0][0], top, P[0][1]), city=aq["dst"], first=aq["first"], tallest=tallest)
 
 
 def spring(c, ctx, st, p, y, g, m):
@@ -110,9 +117,11 @@ def spring(c, ctx, st, p, y, g, m):
 def spring_pool(c, ctx, st, p, y):
     """A colonnaded basin around the source."""
     x, z = p
-    low = int(c.ground()[x - 9 - c.o[0]:x + 10 - c.o[0], z - 9 - c.o[2]:z + 10 - c.o[2]].min())
+    g = c.ground()
     mouth = [(a, b) for a in range(x - 9, x + 10) for b in range(z - 9, z + 10) if c.get(a, y, b) == B("water")]
-    c.cyl(x, z, 9, max(low - 2, y - 24), y - 1, st.wall)
+    for a in range(x - 9, x + 10):                  # its drum goes down to the slope on every side, however steep
+        for b in range(z - 9, z + 10):
+            if (a - x) ** 2 + (b - z) ** 2 <= 90: c.box(a, min(int(g[a - c.o[0], b - c.o[2]]) - 2, y - 1), b, a, y - 1, b, st.wall)
     c.where((x - 9, y, z - 9, x + 9, y + 12, z + 9), lambda X, Y, Z: (X - x) ** 2 + (Z - z) ** 2 <= 90, AIR)
     c.cyl(x, z, 9, y, y, st.floor, 6); c.cyl(x, z, 6, y, y, "water"); c.cyl(x, z, 6, y - 1, y - 1, "prismarine_bricks")
     c.set(x, y - 1, z, "sea_lantern")

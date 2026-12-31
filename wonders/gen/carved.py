@@ -301,7 +301,7 @@ class City:
                 if abs(x) + (z - G) > 34: continue
                 g = v.ground_at(x, z)
                 v.box(x, F, z, x, max(F + 26, g + 1), z, AIR)
-                v.box(x, max(g - 2, F - 30), z, x, F - 2, z, st.wall) if g < F - 1 else None
+                v.box(x, g - 2, z, x, F - 2, z, st.wall) if g < F - 1 else None
                 v.set(x, F - 1, z, st.road)
                 if (abs(x) == 22 or z == G + 16 or abs(x) + z - G == 34) and abs(x) > 3 and self.r.ch(.85): v.box(x, F, z, x, F + (x % 3 > 0), z, st.wall)
         y = F - 1
