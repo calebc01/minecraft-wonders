@@ -4,7 +4,7 @@ import numpy as np
 from scipy import ndimage as ndi
 from . import lore, marvels
 from .world import YMIN, WorldError
-from .gen import aqueduct as aq_gen, carved, castle, cave, city, eyrie, fortress, foundations, giants, hermit, hold, nether, pieces, pit, pyramid, roads, sky, small, stairs, survey
+from .gen import aqueduct as aq_gen, carved, castle, cave, city, eyrie, fortress, foundations, giants, hermit, hold, nether, pieces, pit, pyramid, roads, sky, small, stairs, strip, survey
 
 # End cities use a 20 chunk grid with an 11 chunk minimum, but much of the End cannot hold one, so the cities you
 # actually find are about twice as far apart. Nearly every square fits something here, so the grid itself is doubled.
@@ -16,7 +16,7 @@ AROUND = {"city": (4, 7), "carved": (2, 4), "ruins": (2, 4), "castle": (1, 3), "
 MARVELS = .95                                 # one-of-a-kind sights per 1000 x 1000 blocks; at least three, and never the same one twice in a world
 EYRIES = .4                                   # mountain towers per 1000 x 1000 blocks, where there are mountains
 # How often each great kind should turn up relative to the others.
-GREAT = {"city": 1.1, "hold": 1, "pit": 1, "castle": 1, "ruins": 1, "fortress": 1, "carved": 1.2, "pyramid": 1.2, "sky": .55, "tree": .6, "nether": .6}
+GREAT = {"city": 1.1, "hold": 1, "pit": 1, "castle": 1, "ruins": 1, "fortress": 1, "strip": .8, "carved": 1.2, "pyramid": 1.2, "sky": .55, "tree": .6, "nether": .6}
 INCURSION = .4                                  # chance that a world has a city from the Nether at all; never more than one
 WILD = .08                                    # squares left empty on purpose
 STRUCK = {"city": .28, "castle": .25}         # chance that a star has fallen on one
@@ -358,6 +358,32 @@ class Planner:
         return not held(-18, -18, 18, 18, lo - 5, lo + 15).any() and not held(-10, -10, 10, 10, lo, 319).any() and not held(-26, 0, 26, front + 16, F - 6, F + 40).any() \
             and held(-carved.SIDE, -carved.BACK, carved.SIDE, front, F, T).mean() < .3
 
+    def strip(self):
+        """A hillside to dig away: dry land with a level place at one edge for the yard, and room to go down."""
+        for lo, hi in ((60, 68), (50, 58), (42, 48)):
+            R, turn = self.rng.i(lo, hi), self.rng.pick([-1, 1])
+            long = self.rng.pick([(self.rng.i(6, 16), 0), (0, self.rng.i(6, 16))])
+            e = R + strip.EDGE
+            deep = strip.depth(R)
+
+            def score(x, z):
+                bx = (x - e - long[0], z - e - long[1], x + e + long[0], z + e + long[1])
+                h, wet = self.h(*bx)
+                if not h.size or wet.mean() > .1 or np.percentile(h, 90) - np.percentile(h, 10) > 44: return None
+                rot = self.rng.i(0, 3)
+                (ox, oz), n = strip.FRONT[rot], R + 13
+                cx, cz = x + ox * (n + long[0]), z + oz * (n + long[1])
+                a, b = (strip.YARD, 12) if oz else (12, strip.YARD)
+                y, w = self.h(cx - a, cz - b, cx + a, cz + b)
+                T = int(np.median(y)) + 1
+                rough = np.percentile(y, 95) - np.percentile(y, 5)
+                if w.any() or rough > 16 or T < 63 or T - deep < -50: return None
+                if not self.fits(*bx, T - deep - 5, 250): return None
+                within = self.h(x - R, z - R, x + R, z + R)[0]
+                return (-rough * 1.5 - abs(np.median(within) - T - 5) - (within < T - 6).mean() * 60 + self.rng.f(0, 8), bx, rot, T)
+            t = self.best(900, score)
+            if t: return self.add("strip", t[4], t[5], t[1], R=R, y=t[3], rot=t[2], turn=turn, long=long)
+
     def pyramid(self):
         def score(x, z):
             if "jungle" not in self.biome(x, z): return None
@@ -532,10 +558,10 @@ class Planner:
         if s.kind == "sky": return []
         d = [(1, 0), (0, 1), (-1, 0), (0, -1)]
         front = {0: (0, 1), 1: (-1, 0), 2: (0, -1), 3: (1, 0)}
-        if s.kind in ("castle", "fortress", "pyramid", "carved"): d = [front[s.rot]]
+        if s.kind in ("castle", "fortress", "pyramid", "carved", "strip"): d = [front[s.rot]]
         if s.kind == "hold": d = [(-front[s.rot][0], -front[s.rot][1])] + [(front[s.rot][1], front[s.rot][0]), (-front[s.rot][1], -front[s.rot][0])]
         at = lambda dx, dz, e: ((x1 + e if dx > 0 else x0 - e) if dx else s.x, (z1 + e if dz > 0 else z0 - e) if dz else s.z)
-        deep = {"city": -11, "nether": -nether.EDGE + 5, "ruins": -14, "pyramid": -5}.get(s.kind, 0)
+        deep = {"city": -11, "nether": -nether.EDGE + 5, "ruins": -14, "pyramid": -5, "strip": -7}.get(s.kind, 0)
         return [(at(*q, 14), at(*q, deep)) for q in d]
 
     def summit_gate(self, s):
@@ -742,4 +768,4 @@ class Planner:
 
 BUILD = {"city": city.build, "nether": nether.build, "hold": hold.build, "pit": pit.build, "castle": castle.build, "small": small.build,
          "ruins": foundations.build, "fortress": fortress.build, "carved": carved.build, "pyramid": pyramid.build, "sky": sky.build, "tree": giants.tree,
-         "hut": hermit.build, "cave": cave.build, "bones": giants.bones, "eyrie": eyrie.build, "lighthouse": giants.lighthouse, "monument": pieces.build, "marvel": marvels.build}
+         "strip": strip.build, "hut": hermit.build, "cave": cave.build, "bones": giants.bones, "eyrie": eyrie.build, "lighthouse": giants.lighthouse, "monument": pieces.build, "marvel": marvels.build}

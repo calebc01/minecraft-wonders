@@ -47,6 +47,8 @@ def site_name(rng, kind, used):
             n = rng.pick(KEEP_A) + " " + rng.pick(["Eyrie", "Beacon", "Lookout", "Pinnacle"])
         elif kind == "castle":
             n = rng.pick(KEEP_A) + rng.pick(KEEP_B)
+        elif kind == "strip":
+            n = "the " + rng.pick(KEEP_A) + " " + rng.pick(["Cut", "Workings", "Strike", "Lode"])
         elif kind == "pit":
             n = rng.pick(PIT_N)
         else:

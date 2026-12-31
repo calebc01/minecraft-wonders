@@ -11,9 +11,9 @@ from wonders.blocks import Table, STATES, is_air, is_plant
 from wonders.world import World, Canvas, WorldError, YMIN
 from wonders.voxel import Rng
 
-OPEN = ("water", "ladder", "vine", "torch", "wall_torch", "rail", "cobweb", "candle", "lantern", "soul_lantern", "seagrass", "kelp", "kelp_plant", "tall_seagrass", "glow_lichen")
+OPEN = ("water", "ladder", "scaffolding", "powered_rail", "vine", "torch", "wall_torch", "rail", "cobweb", "candle", "lantern", "soul_lantern", "seagrass", "kelp", "kelp_plant", "tall_seagrass", "glow_lichen")
 passable = Table(lambda i: bool(is_air.fn(i) or is_plant.fn(i)) or STATES[i][0] in OPEN or STATES[i][0].endswith(("_carpet", "_trapdoor", "_door")))
-climb = Table(lambda i: STATES[i][0] in ("ladder", "vine", "water") or STATES[i][0].endswith("_trapdoor"))
+climb = Table(lambda i: STATES[i][0] in ("ladder", "vine", "water", "scaffolding") or STATES[i][0].endswith("_trapdoor"))
 tallb = Table(lambda i: STATES[i][0].endswith(("_wall", "_fence")))
 
 

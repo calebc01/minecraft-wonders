@@ -127,6 +127,14 @@ TALES = [
         "Eleven pounds, four ounces. I weighed it. He asked me to, the night before he put it on, and he laughed at the number.",
         "He never laughed at it again. I polished it for forty years. It does not get lighter, but the man under it gets shorter.",
         "At the end he gave it to me to hold while he slept. I am holding it still. I don't like to wake him."]),
+    ("The Shovel's Name", "Bertram Sleet, driver", ("strip",), [
+        "The company called her Number Four. I called her Margaret, after nobody. She could lift a cottage and set it down without waking the cat.",
+        "The day we broke through, she stopped by herself. Full steam up, and the lever down, and she would not take one more bite. I have been told that engines don't do that.",
+        "I took my hat off to her and climbed out. If you find her, knock the rust from her step. She was the only one of us with any sense."]),
+    ("Eleven Thousand Buckets", "Tally clerk, name smudged", ("strip",), [
+        "One mark for each bucket. It's restful work, if you don't think about where the hill is going.",
+        "I have worked it out. If we put it all back, there would be some left over. I showed the foreman. He asked me not to show anybody else.",
+        "Bucket eleven thousand and one came up by itself."]),
     ("Dear Monster", "Oona, aged 8", None, [
         "Dear Monster Under The Bed,\nThank you for not eating my brother. Please think about it again.",
         "Dear Oona,\nI have considered your brother. He is mostly elbows.\n\nIt is dry under here and you do not snore. I would like to stay. I can offer protection from the wardrobe.",
@@ -167,7 +175,7 @@ TALES = [
         "1. Never whistle.\n2. Never dig straight down.\n3. Share your light.\n4. Share your bread.\n5. If the bats leave, leave.",
         "6. Do not count the crew twice.\n7. If you have counted twice, do not say the number.\n8. The extra one is always friendly.",
         "9. Share your bread with him too."]),
-    ("The Canary", "Nibb the Younger", ("hold", "fortress"), [
+    ("The Canary", "Nibb the Younger", ("hold", "fortress", "strip"), [
         "They gave me the bird to carry because I was the smallest. I was told: if he stops singing, run.",
         "On the ninth day he stopped. Forty of us ran, and the roof came down behind the last boot.",
         "When the dust had settled he was looking at me with his head on one side. There was nothing wrong with him.\n\nHe had only stopped to listen."]),

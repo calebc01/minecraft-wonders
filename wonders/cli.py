@@ -15,7 +15,7 @@ from .planner import BUILD, GREAT, SPACING, Planner, Site
 from .voxel import Rng
 from .world import World, WorldError, check_not_open
 
-LABEL = {"city": "City", "ruins": "Fallen city", "hold": "Dwarf-hold", "castle": "Castle", "pit": "Great pit", "nether": "Nether city", "fortress": "Fortress", "pyramid": "Pyramid",
+LABEL = {"city": "City", "ruins": "Fallen city", "hold": "Dwarf-hold", "castle": "Castle", "pit": "Great pit", "nether": "Nether city", "fortress": "Fortress", "pyramid": "Pyramid", "strip": "Strip mine",
          "sky": "Sky city", "tree": "World tree", "small": "Ruin", "hut": "Hermit hut", "cave": "Cave dwelling", "carved": "Mountain city", "bones": "Bones", "lighthouse": "Lighthouse", "eyrie": "Mountain tower", "monument": "Monument", "marvel": "Marvel", "road": "Road"}
 RECORD = "wonders.json"
 

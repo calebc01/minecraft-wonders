@@ -15,10 +15,10 @@ from .world import NSEC, YMIN, Canvas, WorldError
 # kind: (chance of villagers, chance of illagers, how many, how far from the heart they live).
 # Kinds not listed are ruins and always empty: dwarf-holds, pits, pyramids, fallen cities, bones and small ruins. So is anywhere a star fell.
 WHO = {"city": (.68, .27, (13, 20), 60), "carved": (.68, .27, (12, 18), 40), "sky": (0, 1, (12, 16), 56), "castle": (.5, .45, (7, 11), 32),
-       "tree": (.92, 0, (3, 5), 22), "fortress": (.28, .67, (8, 12), 36), "eyrie": (.42, .5, (2, 4), 20),
+       "tree": (.92, 0, (3, 5), 22), "fortress": (.28, .67, (8, 12), 36), "strip": (.4, .35, (6, 10), 32), "eyrie": (.42, .5, (2, 4), 20),
        "lighthouse": (.92, 0, (1, 2), 12), "hut": (.86, .08, (1, 1), 9), "cave": (.88, .85, (2, 5), 26)}
 WEAR = {"villagers": .1, "illagers": .55, None: 1.0}                          # how the place looks for it: tidy, shabby but standing, a ruin
-GREAT = ("city", "carved", "sky", "castle", "tree", "fortress")
+GREAT = ("city", "carved", "sky", "castle", "tree", "fortress", "strip")
 RUINED = 1.3                                                                   # a city or castle that was struck, or simply lost
 LASTING = ("carved", "sky", "tree", "lighthouse", "hut", "cave")                         # these never look ruined, so one that is empty needs a reason
 WORK = {"farmer": "composter", "librarian": "lectern[facing=@]", "cleric": "brewing_stand", "armorer": "blast_furnace[facing=@]", "butcher": "smoker[facing=@]",
@@ -481,7 +481,7 @@ def fates(seed, sites, much=1.0):
     can = [s for s in sites if s.kind in WHO and not getattr(s, "crater", False)]
     for s in sites: s.mystery = False
     # Fates are dealt out evenly rather than rolled for each place, so a world never turns out all one way.
-    for group in (("city", "carved"), ("castle", "fortress"), ("sky",), ("tree",), ("hut",), ("cave",), ("eyrie",), ("lighthouse",)):
+    for group in (("city", "carved"), ("castle", "fortress"), ("strip",), ("sky",), ("tree",), ("hut",), ("cave",), ("eyrie",), ("lighthouse",)):
         those = r.shuffled(s for s in can if s.kind in group)
         for k, s in enumerate(those):
             a, b = WHO[s.kind][0] * much, WHO[s.kind][1] * much

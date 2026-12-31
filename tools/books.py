@@ -6,7 +6,7 @@ import collections, json, os, re, sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 from wonders.world import World
 
-GREAT = {"city", "ruins", "hold", "castle", "pit", "fortress", "pyramid", "sky", "tree", "carved", "nether"}
+GREAT = {"city", "ruins", "hold", "castle", "pit", "fortress", "pyramid", "sky", "tree", "carved", "nether", "strip"}
 
 
 def text(v):
