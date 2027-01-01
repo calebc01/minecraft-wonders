@@ -236,10 +236,12 @@ class Mine:
         skin = ndi.binary_dilation(bare) & is_rock[a]
         paint = lambda m, ore: a.__setitem__(m, np.where(np.isin(a[m], self.dark), B("deepslate_" + ore), B(ore)))
         self.dark = [B("deepslate"), B("tuff")]
-        for ore, y, much in (("coal_ore", self.T - r.i(9, 15), -.12), (r.pick(["copper_ore", "iron_ore"]), self.T - r.i(26, 36), .22)):
+        for ore, y, much in (("coal_ore", self.T - r.i(9, 15), .3), (r.pick(["copper_ore", "iron_ore"]), self.T - r.i(26, 36), .42)):
             t, s = r.f(0, 6.28), r.f(.04, .1)
             dip = y + ((self.X - self.s.x) * math.cos(t) + (self.Z - self.s.z) * math.sin(t)) * s + noise(r, self.D.shape, 14) * 1.5
-            paint(skin & (np.abs(Y - dip[:, None, :]) < 1.6) & (noise(r, self.D.shape, 19, 2) > much)[:, None, :], ore)
+            n = noise(r, self.D.shape, 12, 2)                       # short stretches, pinching out at either end
+            thick = np.where(n > much, np.clip(.45 + (n - much) * 2, 0, 1), 0)
+            paint(skin & (np.abs(Y - dip[:, None, :]) < thick[:, None, :]), ore)
         P = np.argwhere(bare)
         for n in range(r.i(150, 210)):
             x, y, z = P[r.i(0, len(P) - 1)].tolist()
