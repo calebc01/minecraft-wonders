@@ -303,14 +303,14 @@ def drawbridge(G, ctx, st, line, care):
     return [int(x0 + f[0] * 5), int(L), int(z0 + f[1] * 5)]
 
 
-def finish(world, ctx, st, road, P, L, gates, care):
-    """Carry both ends of a road in to the places they belong to. Returns (blocks changed, what was built)."""
+def finish(world, ctx, st, road, P, L, gates, care, leave=(0, 0)):
+    """Carry both ends of a road in to the places they belong to, from the last steps that were really built. Returns (blocks changed, what was built)."""
     changed, got = 0, []
     for end, s in enumerate((road["a"], road["b"])):
         if s is None or s.kind in ("fork", "foot", "sky"): continue
-        k = len(P) - 1 if end else 0
+        k = len(P) - 1 - leave[1] if end else leave[0]
         x, z, lv = int(round(P[k][0])), int(round(P[k][1])), math.floor(L[k] + .02)
-        cr = float(care[k])
+        cr = float(care[k])                                                  # all 1 when the roads are laid unworn for a test
         try:
             if gates[end]:
                 if s.kind not in STRONG: continue
@@ -347,7 +347,7 @@ def finish(world, ctx, st, road, P, L, gates, care):
                 way = route(G, (x, z), lv, goal, (tx, tz), room) if goal else None
                 if way: break
             if not way: got.append(dict(to=s.name, failed=True)); continue
-            if len(way) < 2: continue                                       # it is there already
+            if len(way) < 2: got.append(dict(to=s.name, length=0)); continue                                       # it is there already
             line = spell(way)
             did = lay(G, ctx, st, line, cr)
             n = G.c.commit()

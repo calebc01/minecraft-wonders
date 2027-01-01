@@ -186,6 +186,8 @@ so you can spot it, disarm it, or set it off from a distance. With `--no-spawner
 - `python tools/plugged.py WORLD ORIGINAL` checks that the dry caves a strip mine broke into still stand open, and shows what closes the flooded ones.
 - `python tools/spread.py WORLD...` measures how well the enemies of each place are spread over it.
 - `python tools/arrive.py WORLD...` walks the last stretch of every road and reports any entrance it cannot get to.
+- `python tools/joined.py WORLD UNBUILT_LAND` follows the paving from each entrance out into open country and reports any gap. Build the world with `WONDERS_UNWORN=1` set and the roads are laid as new, so every gap it finds is a mistake rather than decay.
+- `python tools/joins.py OUT.jpg HOW_MANY UNBUILT_LAND WORLD...` photographs how roads meet the places they lead to.
 - `python tools/roadmap.py WORLD SEED [SPACING] [map.png]` plans a world without changing it, lists its roads and draws them on a map.
 - `python tools/rails.py WORLD` follows the railway down every strip mine and reports breaks.
 - `python tools/engine.py WORLD` and `python tools/alive.py WORLD` run a scratch copy in the real game engine, to see what changes and how the villagers fare. They write to the world, so never use one you play.

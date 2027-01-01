@@ -1,5 +1,6 @@
 """Old roads between great places: gently graded, cut into hillsides, carried over gaps, and long out of repair."""
 import math
+import os
 import textwrap
 import numpy as np
 from scipy import ndimage as ndi
@@ -37,23 +38,35 @@ CARE = {"villagers": 1.0, "illagers": .5}                             # how well
 
 
 def levels(world, P, stub, gates):
-    """Final road level at every step: the surveyed one, tied into what was really built at each end."""
-    n, L = len(P), P[:, 2].copy()
-    for end, k in ((0, stub[0]), (1, stub[1])):
+    """Final road level at every step: the surveyed one, tied into what was really built at each end.
+
+    Also says how many steps to leave out at each end. Near a place the road runs over whatever ground the builders left. Where that
+    ground jumps away from it, or goes under water, the road stops, and approach.finish carries it on from there.
+    """
+    n, L, leave = len(P), P[:, 2].copy(), [0, 0]
+    for end in sorted((0, 1), key=lambda e: not gates[e]):
         L = L[::-1] if end else L
         Q = P[::-1] if end else P
-        if gates[end]: L[0] = gates[end][2]; k = 0
-        elif k:
-            k = min(k + 3, n // 3)
+        if gates[end]:
+            L[0] = gates[end][2]
+            for i in range(1, n):                                  # ease away from the gate at a walkable slope
+                L[i] = np.clip(L[i], L[i - 1] - GRADE, L[i - 1] + GRADE)
+        elif stub[end]:
+            k = min(stub[end] + 3, n // 3)
             x, z = Q[:k + 1, 0], Q[:k + 1, 1]
-            c = Canvas(world, None, int(x.min()), int(z.min()), int(x.max()), int(z.max()))
-            g = c.ground()
-            L[:k + 1] = ndi.median_filter(np.array([g[int(a) - c.o[0], int(b) - c.o[2]] for a, b in zip(x, z)], float), 5, mode="nearest")
-            for i in range(1, k + 1): L[i] = np.clip(L[i], L[i - 1] - .9, L[i - 1] + .9)
-        for i in range(k + 1, n):                                  # ease away from the gate at a walkable slope
-            L[i] = np.clip(L[i], L[i - 1] - GRADE, L[i - 1] + GRADE)
+            c = Canvas(world, None, int(x.min()) - 2, int(z.min()) - 2, int(x.max()) + 2, int(z.max()) + 2)
+            g, wet = c.ground(), is_fluid[c.arr]
+            i4, j4 = x.astype(int) - c.o[0], z.astype(int) - c.o[2]
+            G = ndi.median_filter(g[i4, j4].astype(float), 5, mode="nearest")
+            for i in range(k, -1, -1):
+                a, b = i4[i], j4[i]
+                L[i] = np.clip(G[i], L[i + 1] - GRADE, L[i + 1] + GRADE) if i < n - 1 else G[i]
+                rim = g[a - 1:a + 2, b - 1:b + 2]
+                if np.abs(rim - math.floor(L[i] + .02)).max() > 2 or wet[a, int(g[a, b]) + 1 - c.o[1]:, b].any():
+                    leave[end] = i + 1; L[:i + 1] = L[i + 1] if i < n - 1 else L[i]
+                    break
         L = L[::-1] if end else L
-    return L
+    return L, leave
 
 
 def build(world, ctx, road):
@@ -70,7 +83,8 @@ def build(world, ctx, road):
         stub[end] = 0
     st = surface_style(r, biome(int(P[len(P) // 2, 0]), int(P[len(P) // 2, 1]))) if r.ch(.5) else STONE()
     N = len(P)
-    L = levels(world, P, stub, gates)
+    L, leave = levels(world, P, stub, gates)
+    real = (np.arange(N) >= leave[0]) & (np.arange(N) < N - leave[1])
     T = np.gradient(P[:, :2], axis=0)
     T /= np.maximum(1e-6, np.hypot(T[:, 0], T[:, 1]))[:, None]
     i4, j4 = P[:, 0] / 4 - world.c0[0] * 4 - .5, P[:, 1] / 4 - world.c0[1] * 4 - .5
@@ -88,6 +102,8 @@ def build(world, ctx, road):
     # Whoever lives at an end keeps up the road near it. Villagers mend everything; illagers do the least they can.
     keep = [upkeep(s) for s in (road["a"], road["b"] or road["a"])]
     care = np.interp(np.linspace(0, 1, N), [0, .3, .7, 1], [keep[0], keep[0], keep[1], keep[1]])
+    new = bool(os.environ.get("WONDERS_UNWORN"))                     # for tools/joined.py: the road as it was first laid, so that any gap is a mistake
+    if new: care, lost, bite = np.ones(N), np.full(N, -1.), [np.full(N, -1.)] * 2
     road["care"] = care, P[:, :2]
     forks = np.array([(f["x"], f["z"]) for f in road.get("forks", [])]).reshape(-1, 2)
     fork = np.full(N, 1e9) if not len(forks) else np.hypot(P[:, None, 0] - forks[:, 0], P[:, None, 1] - forks[:, 1]).min(1)      # blocks to the nearest parting of the ways
@@ -99,11 +115,12 @@ def build(world, ctx, road):
         m = q[len(q) // 2]
         bridges.append(dict(x=int(P[m, 0]), y=int(L[m]), z=int(P[m, 1]), length=int(len(q)), height=int((L[q] - land[q]).max()), water=wet))
         for b in range(bays):
+            if new: continue
             kept = care[q[min(len(q) - 1, b * SPAN + SPAN // 2)]]
             if r.ch(1.5 * kept): continue                             # a bridge in use is a bridge in repair
             if wet and bays > 1 and r.ch(.3): fallen[k, b] = (r.f(.5, 1), 0)
             elif not wet and r.ch(.3): fallen[k, b] = (r.f(.5, .9), 0 if r.ch(.25) else r.pick([-1, 1]))    # high up, mostly only one side has gone
-        if wet and len(q) > 8 and not any(f[0] == k for f in fallen) and care[m] < .5: fallen[k, r.i(0, bays - 1)] = (r.f(.3, .6), 0)
+        if wet and len(q) > 8 and not any(f[0] == k for f in fallen) and care[m] < .5 and not new: fallen[k, r.i(0, bays - 1)] = (r.f(.3, .6), 0)
     first = {k: int(np.argmax(lab == k)) for k in range(1, lab.max() + 1)}
     size = np.bincount(lab)
     way = cKDTree(P[:, :2])
@@ -127,6 +144,7 @@ def build(world, ctx, road):
         S = np.where(T[J, 0] * rz - T[J, 1] * rx >= 0, 1, -1)
         along = rx * T[J, 0] + rz * T[J, 1]
         own &= ~((J == 0) & (along < -.6)) & ~((J == N - 1) & (along > .6))
+        own &= real[J]
         lv = np.floor(L + .02).astype(int)[J]
         works = np.abs(g - lv) > 1
         c.clear_plants(own & (((D < HALF + .3) & (lost[J] < .72)) | ((D < EDGE + .6) & (works | (lab[J] > 0)))) & (tun[J] == 0), g)
@@ -160,8 +178,8 @@ def build(world, ctx, road):
     changed += n
     if road["b"] is None: changed += trailhead(world, ctx, st, P[-1], T[-1])
     if isinstance(road["a"].__dict__.get("lane_of"), dict): changed += signpost(world, ctx, st, road, care[0])
-    n, ways_in = approach.finish(world, ctx, st, road, P, L, gates, care)
-    road["path"] = np.column_stack([P[:, :2], L])                       # as built
+    n, ways_in = approach.finish(world, ctx, st, road, P, L, gates, care, leave)
+    road["path"] = np.column_stack([P[:, :2], L])[real]                       # as built
     return changed + n, dict(arrivals=ways_in, length=N, climb=int(np.ptp(L)), bridges=bridges, tunnels=int(tun.max()), shelters=camps, **dressed)
 
 
