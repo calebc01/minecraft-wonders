@@ -1,7 +1,8 @@
 """What time does to a place nobody mends: crumbled walls, holed roofs, fallen towers with their rubble where it landed, and green growing over it.
 
 weather() runs once a site has been built in its canvas. How far it goes follows ctx.rng.wear: nothing where people see to repairs,
-a shabby look where raiders squat, and a ruin where nobody has been for an age.
+a shabby look where raiders squat, and a ruin where nobody has been for an age. hollow() does the same for everything below the
+ground, and breach() brings down the face of a cliff with rooms behind it.
 """
 import math
 import numpy as np
@@ -190,3 +191,188 @@ def unhang(c, ctx, G):
     gone = ~stays[lab]
     a[gone] = AIR
     return int(gone.sum())
+
+
+_firm = Table(lambda i: STATES[i][0].endswith(("obsidian", "nether_portal", "chest", "barrel", "_door", "ladder", "lectern", "spawner", "_stairs", "_slab", "_rail", "rail", "tripwire", "pressure_plate")))
+_lamp = Table(lambda i: STATES[i][0].endswith(("torch", "lantern", "candle", "candles")) and STATES[i][0] != "sea_lantern")
+_glow = Table(lambda i: STATES[i][0] in ("shroomlight", "ochre_froglight"))
+_bed = Table(lambda i: STATES[i][0].endswith("_bed"))
+_fire = Table(lambda i: STATES[i][0] == "campfire")
+
+
+def _loose(r, dry):
+    return (LOOSE_DRY if dry else LOOSE).one(r)
+
+
+def breach(c, ctx, ground, rooms, n):
+    """Bring down the outer wall of some of the *rooms* [(x, y, z, dx, dz)], each with its back to daylight on the side (dx, dz)."""
+    r, a, o = ctx.rng, c.arr, c.o
+    dry = any(k in ctx.site.biome for k in DRY)
+    made = []
+    for x, y, z, dx, dz in r.shuffled(rooms):
+        if len(made) >= n: break
+        t = next((t for t in range(3, 14) if all(c.air(x + dx * t, y + k, z + dz * t) for k in (1, 2, 3)) and y >= c.ground_at(x + dx * t, z + dz * t)), None)
+        if t is None or any(abs(x - p) + abs(y - q) + abs(z - s) < 16 for p, q, s in made): continue
+        R, H = r.f(3.6, 6), r.f(5, 8)
+        cx, cz, m = x + dx * (t - 2), z + dz * (t - 2), 8
+        i0, j0, k0 = cx - m - o[0], y - o[1], cz - m - o[2]
+        if min(i0, k0) < 1 or i0 + 2 * m + 2 > a.shape[0] or k0 + 2 * m + 2 > a.shape[2]: continue
+        q = a[i0:i0 + 2 * m + 1, j0 - 1:j0 + 11, k0:k0 + 2 * m + 1]
+        if is_fluid[q].any(): continue
+        X, Y, Z = np.ogrid[-m:m + 1, -1:11, -m:m + 1]
+        out = ((X ** 2 + Z ** 2) / R ** 2 + (np.maximum(Y, 0) / H) ** 2 + noise(r, q.shape, 4, 2) * .5) < 1
+        out &= (Y >= 0) & ~ndi.binary_dilation(_firm[q], np.ones((3, 3, 3), bool))
+        out &= ~is_air[q]
+        load = int(out.sum()) // 2
+        q[out] = AIR
+        # What came away lies on the slope below.
+        spots = sorted(((math.hypot(u - dx * 6, w - dz * 6), cx + u, cz + w) for u in range(-9, 10) for w in range(-9, 10) if math.hypot(u - dx * 6, w - dz * 6) < 8), key=lambda s: s[0] + r.f(0, 3))
+        for d, u, w in spots:
+            if load <= 0: break
+            if not c.inside(u, y, w) or (u - cx) * dx + (w - cz) * dz < 1: continue
+            b = next((b for b in range(y + 2, y - 26, -1) if not c.air(u, b, w) and not is_plant[c.get(u, b, w)]), None)
+            if b is None or not is_full[c.get(u, b, w)] or is_leaf[c.get(u, b, w)] or b > y - 1: continue
+            for k in range(1, max(1, min(round(3.6 - d * .42 + r.f(-.6, .6)), y - b)) + 1): c.set(u, b + k, w, _loose(r, dry)); load -= 1
+        made.append((x, y, z))
+    return len(made)
+
+
+def hollow(c, ctx, ground, strength=1.0):
+    """Ruin whatever was dug below *ground*: roofs fallen in, lamps gone out, beds rotted, roots, moss and webs over all of it, and things living there.
+
+    A fall never shuts a passage. The roof has come down, so there is always room to climb over the heap it made.
+    """
+    r, site = ctx.rng, ctx.site
+    if r.wear < .5: return {}
+    if r.wear < .8: strength *= .35                                          # raiders live in the better half of it
+    was = c.orig if hasattr(c, "orig") else c.was
+    ground = np.asarray(ground, int)
+    deep = lambda a, lo: np.arange(lo, lo + a.shape[1])[None, :, None] + c.o[1] < ground[:, None, :] - 1
+    room = (c.arr != was) & is_air[c.arr] & deep(c.arr, 0)
+    if room.sum() < 200: return {}
+    hit = np.nonzero(room)
+    lo = [max(1, int(h.min()) - 9) for h in hit]; hi = [min(n - 1, int(h.max()) + 14) for h, n in zip(hit, room.shape)]
+    s = tuple(slice(p, q) for p, q in zip(lo, hi))
+    a, o, room, gr = c.arr[s], was[s], room[s], ground[s[0], s[2]] - c.o[1] - lo[1]
+    at = lambda x, y, z: (int(x) + lo[0] + c.o[0], int(y) + lo[1] + c.o[1], int(z) + lo[2] + c.o[2])
+    dry = any(k in site.biome for k in DRY)
+    safe = ndi.binary_dilation(_firm[a], np.ones((3, 5, 3), bool)) | ndi.binary_dilation(is_fluid[a], np.ones((5, 5, 5), bool))
+    Y = np.arange(a.shape[1])[None, :, None]
+    under = lambda m: np.concatenate([np.zeros_like(m[:, :1]), m[:, :-1]], axis=1)
+    over = lambda m: np.concatenate([m[:, 1:], np.zeros_like(m[:, :1])], axis=1)
+    info = dict(cave_ins=0, skylights=0)
+
+    for m in (_bed[a] & room_near(room, 2), _lamp[a] & room_near(room, 1) & (r.g.random(a.shape) < .8 * strength)): a[m] = AIR
+    a[_fire[a] & (a != o)] = B("campfire[lit=false]")
+    m = _glow[a] & (a != o) & (r.g.random(a.shape) < .55 * strength); a[m] = B("cracked_stone_bricks")
+
+    # Roofs that came down.
+    stand = room & over(room) & under(is_full[a]) & ~safe
+    spots = np.argwhere(stand)
+    if not len(spots): return info
+    want, done = int(np.clip(len(spots) / 260 * strength, 5 if strength > .5 else 1, 36)), []
+    gate = getattr(site, "entrance", None)
+    for q in r.g.permutation(len(spots))[:4000]:
+        if len(done) >= want: break
+        x, y, z = (int(v) for v in spots[q])
+        if any(abs(x - u) + abs(z - w) < 13 and abs(y - v) < 9 for u, v, w in done): continue
+        R = r.f(2.6, 5.2); m = 6
+        if min(x, z) < m + 1 or x + m + 2 > a.shape[0] or z + m + 2 > a.shape[2]: continue
+        h = next((k for k in range(2, 13) if y + k < a.shape[1] and not is_air[a[x, y + k, z]]), None)
+        if h is None or y + h + 7 >= a.shape[1]: continue
+        H = h + r.f(1.6, 4.4)
+        b = np.s_[x - m:x + m + 1, y:y + 20, z - m:z + m + 1]
+        sub, guard = a[b], safe[b]
+        U, V, W = np.ogrid[-m:m + 1, 0:sub.shape[1], -m:m + 1]
+        out = (U ** 2 + W ** 2) / R ** 2 + (V / H) ** 2 + noise(r, sub.shape, 4, 2) * .45 < 1
+        # Close under the open ground, now and then, daylight comes in where the roof was.
+        roof = gr[x - m:x + m + 1, z - m:z + m + 1]
+        gap = int(roof[m, m]) - (y + h)
+        sky = 0 < gap < 13 and r.ch(.5) and roof.max() + 8 < c.arr.shape[1] and is_air[c.arr[x + lo[0], int(roof[m, m]) + lo[1] + 1:int(roof[m, m]) + lo[1] + 14, z + lo[2]]].all()
+        if sky and gate: sky = math.hypot(at(x, y, z)[0] - gate[0], at(x, y, z)[2] - gate[2]) > 14
+        if sky and y + h + gap + 2 < a.shape[1]:
+            hole = a[x - m:x + m + 1, y + 1:y + h + gap + 2, z - m:z + m + 1]
+            cut = (U ** 2 + W ** 2 < (R * .62) ** 2 + noise(r, (2 * m + 1, 1, 2 * m + 1), 4) * 2) & ~safe[x - m:x + m + 1, y + 1:y + h + gap + 2, z - m:z + m + 1] & ~is_fluid[hole]
+            if (is_fluid[hole] & cut).any(): sky = False
+            else: hole[np.broadcast_to(cut, hole.shape)] = AIR; info["skylights"] += 1
+        else: sky = False
+        out = out & ~guard & ~is_fluid[sub] & (V + y < roof[:, None, :] - 1)
+        rock = out & is_full[sub]
+        what = sub[rock]
+        sub[out] = AIR
+        P = min(R * .75, r.f(1.4, 3.6))
+        for u in range(-m, m + 1):
+            for w in range(-m, m + 1):
+                d = math.hypot(u, w)
+                if d > R: continue
+                f = next((k for k in (0, 1, -1) if is_air[a[x + u, y + k, z + w]] and is_full[a[x + u, y + k - 1, z + w]]), None)
+                if f is None or safe[x + u, y + f, z + w]: continue
+                clear = next((k for k in range(12) if not is_air[a[x + u, y + f + k, z + w]]), 12)
+                top = min(int(P * (1 - d / (R + .4)) + r.f(.2, .7)) - f, clear - 3)
+                for k in range(top): a[x + u, y + f + k, z + w] = int(what[r.i(0, len(what) - 1)]) if len(what) and r.ch(.45) else _loose(r, dry)
+                if sky and top >= 0 and not dry and r.ch(.55):
+                    a[x + u, y + f + max(top, 0) - 1, z + w] = B("moss_block" if r.ch(.6) else "grass_block")
+                    a[x + u, y + f + max(top, 0), z + w] = B(r.pick(["short_grass", "fern", "moss_carpet", "short_grass", "azalea"]))
+        done.append((x, y, z)); info["cave_ins"] += 1
+
+    # Masonry dropped from the walls, and what is left of it old.
+    room = is_air[a] & (a != o) & (Y < gr[:, None, :])
+    n = noise(r, a.shape, 6, 2)
+    edge = ndi.binary_dilation(room) & is_full[a] & (a != o) & ~safe
+    floor_ = over(room | (is_plant[a])) & edge
+    a[edge & ~floor_ & (n > .66 - .12 * strength)] = AIR
+    worn = floor_ & (n > .3); pick = r.g.random(a.shape)
+    a[worn & (pick < .3)] = B("gravel" if not dry else "sandstone"); a[worn & (pick > .78)] = B("cobblestone" if dry else "mossy_cobblestone")
+    n = noise(r, a.shape, 6, 2)
+    for name, (moss, crack) in AGED.items():
+        m = edge & (a == B(name)) & (n > .05)
+        a[m] = B(crack); a[m & (pick < .6) & (not dry)] = B(moss)
+
+    # Growth: moss and mushrooms on the floors, roots and vines from above, webs in the corners.
+    empty = is_air[a] & (Y < gr[:, None, :] + 1) & ndi.binary_dilation(room)
+    floor_ = empty & under(is_full[a]) & ~ndi.binary_dilation(_firm[a], np.ones((3, 3, 3), bool))
+    roof_ = empty & over(is_full[a])
+    n, u = noise(r, a.shape, 8, 2), r.g.random(a.shape)
+    side = sum((np.roll(is_full[a], d, ax)).astype(np.int8) for ax in (0, 2) for d in (1, -1))
+    a[roof_ & (side >= 2) & (u < .16 * strength)] = B("cobweb")
+    a[floor_ & (side >= 2) & (u > .975)] = B("cobweb")
+    if not dry:
+        lush = floor_ & (n > .38 - .12 * strength) & is_air[a]
+        bed = np.zeros_like(lush); bed[:, :-1] = lush[:, 1:]
+        a[bed & (u < .7) & (a != o)] = B("moss_block")
+        grow = lush & under(a == B("moss_block"))
+        for (p, q), what in (((.0, .3), "moss_carpet"), ((.3, .48), "short_grass"), ((.48, .56), "fern"), ((.56, .6), "azalea")): a[grow & (u >= p) & (u < q)] = B(what)
+        a[lush & ~grow & (u > .93)] = B("brown_mushroom"); a[lush & ~grow & (u > .9) & (u <= .93)] = B("red_mushroom")
+        damp = roof_ & (n < -.12) & is_air[a]
+        a[damp & (u < .2)] = B("hanging_roots"); a[damp & (u > .975)] = B("cave_vines[berries=true]")
+        x0, y0, z0 = at(0, 0, 0); x1, y1, z1 = at(*(q - 1 for q in a.shape))
+        keep = a.copy(); overgrow(c, r, .035 * strength, 0, (x0, y0, z0, x1, y1, z1))
+        wild = (a != keep) & ~(ndi.binary_dilation(room, iterations=2) & (Y < gr[:, None, :]))
+        a[wild] = keep[wild]
+        # Water gathers in the low places.
+        wall = is_full[a]; lids = floor_ & is_air[a] & (n < -.3) & (u < .4)
+        pool = np.zeros_like(lids); pool[:, :-1] = lids[:, 1:]
+        pool &= under(wall) & ~safe
+        pool[:, :, 1:-1] &= wall[:, :, :-2] & wall[:, :, 2:]; pool[1:-1] &= wall[:-2] & wall[2:]
+        pool[[0, -1]] = False; pool[:, :, [0, -1]] = False
+        a[pool] = B("water")
+
+    # Something has moved in.
+    stand = np.argwhere(is_air[a] & room & over(is_air[a]) & under(is_full[a]) & ~ndi.binary_dilation(_firm[a], np.ones((3, 5, 3), bool)))
+    lairs, most = [], 0 if strength < .5 else int(np.clip(len(stand) / 900 * strength, 2, 8))
+    for q in r.g.permutation(len(stand))[:1500]:
+        if len(lairs) >= most: break
+        x, y, z = (int(v) for v in stand[q])
+        if not (2 < x < a.shape[0] - 3 and 2 < z < a.shape[2] - 3) or any(abs(x - p) + abs(z - w) < 22 and abs(y - v) < 12 for p, v, w in lairs): continue
+        if sum(is_full[a[x + i, y, z + k]] for i, k in ((1, 0), (-1, 0), (0, 1), (0, -1))) != 1: continue      # against a wall, never in the way
+        ctx.spawner(c, *at(x, y, z), r.pick(["crypt", "hall", "hall", "mine"])); lairs.append((x, y, z))
+        for _ in range(7):
+            i, j, k = x + r.i(-2, 2), y + r.i(1, 3), z + r.i(-2, 2)
+            if j < a.shape[1] and is_air[a[i, j, k]]: a[i, j, k] = B("cobweb")
+    info["lairs"] = len(lairs)
+    for k in [k for k in c.be if c.inside(*k) and is_air[c.get(*k)]]: del c.be[k]
+    return info
+
+
+def room_near(room, n):
+    return ndi.binary_dilation(room, iterations=n)

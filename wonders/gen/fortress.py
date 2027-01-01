@@ -5,7 +5,7 @@ from ..blocks import AIR, B, is_air
 from ..styles import BLACK, DEEP, STONE, TUFF
 from ..voxel import Mix, Vox, arch, helix, landing, noise, overgrow, rubble, ruin
 from ..world import Canvas
-from .decay import weather
+from .decay import hollow, weather
 from .hold import ROOMS
 from .parts import battlement, candles, column, full, gallery, lantern, maze, round_tower, sarcophagus, statue, vaulted
 
@@ -128,6 +128,7 @@ def build(world, ctx, site):
     a, b = loc(site, 2, -20)
     site.home = (a, F, b)
     info = dict(face=2 * 26 + 1, height=H + 14, **depths(c, ctx, st, site, F))
+    info.update(hollow(c, ctx, np.where(terr, F - 1, g)))
     info.update(weather(c, ctx, np.where(terr, F - 1, np.maximum(g, F - 1)), (abs(lx) <= 34) & (lz > -40) & (lz < 34)))
     return c.commit(), info
 

@@ -7,6 +7,7 @@ from ..styles import BLACK, DEEP, STONE, TUFF
 from ..voxel import Mix, Vox, arch, helix, noise, rubble
 from ..world import Canvas
 from . import pit, stairs
+from .decay import hollow
 from .parts import (battlement, candles, column, full, furnish, gallery, lantern, maze, sarcophagus, skull, stairwell, statue, vaulted)
 
 DIAMONDS = -58                             # feet level of the mines: as deep as one can dig before bedrock, where diamonds are thickest
@@ -367,4 +368,5 @@ def build(world, ctx, site):
     v, more = descent(ctx, st, plan, site.upper - F, site.top - F)
     put(v, 0)
     site.entrance = (ex, site.top, ez)
+    more.update(hollow(c, ctx, c.ground(), .6))
     return c.commit(), dict(**info, **more, legs=[site.top - site.upper, site.upper - F, F - DIAMONDS], mine=DIAMONDS)

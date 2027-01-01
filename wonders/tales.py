@@ -1,7 +1,7 @@
 """Standalone stories. Each is used at most once in a world.
 
 (title, author, where, pages). *where* limits a tale to kinds of place; None fits anywhere.
-{here} is the place it is found, {there} another great place in the same world.
+{here} is the place it is found. No tale mentions any other.
 """
 TALES = [
     ("The Baker's Complaint", "Hob Tannery", ("city", "ruins", "castle"), [
@@ -9,11 +9,11 @@ TALES = [
         "The knocking is the flue. The voice is my brother-in-law, who sleeps behind it. The weeping is also my brother-in-law.\n\nPlease send back my customers.",
         "P.S. My brother-in-law has been away since spring. I have only now thought about this.\n\nPlease send someone."]),
     ("A Wager", "Sefa Quill", None, [
-        "Dunmar bet me nine emeralds that I could not walk from {here} to {there} without speaking a word.",
+        "Dunmar bet me nine emeralds that I could not walk from {here} to the sea and back without speaking a word.",
         "Day 1. Easy.\nDay 2. A bear. Did not scream. Proud.\nDay 4. Met a man who asked the way. Pointed. He went the wrong way. Could not correct him.",
         "Day 6. Arrived. Dunmar was waiting with the emeralds and said, 'Well done!'\n\nI said, 'Thank you.'\n\nHe is insufferable."]),
     ("Letters Never Sent", "Imre", None, [
-        "Anneth,\nThey say the road to {there} is closed. I have written every week. The carrier takes the letters and will not meet my eye.",
+        "Anneth,\nThey say the road is closed. I have written every week. The carrier takes the letters and will not meet my eye.",
         "Anneth,\nI followed the carrier. He keeps them all in a dry barrel under the bridge. He said he could not bear to tell me.",
         "Anneth,\nI have decided to go on writing. He has decided to go on carrying them. It is a kind of friendship."]),
     ("The Carrier's Book", "Old Pell", None, [
@@ -39,11 +39,11 @@ TALES = [
     ("The Tax Collector's Apology", "Wendel Pryce", None, [
         "In my life I took: four hundred cows, one mill, a wedding ring, and a wooden horse.",
         "I have returned the horse. The boy was sixty-one. He looked at it a long time, and then he showed me where its ear had been glued.",
-        "I am looking for the ring next. If you knew a Dorothea near {there}, tell her I am coming, and I am slow, but I am coming."]),
+        "I am looking for the ring next. If you knew a Dorothea, tell her I am coming, and I am slow, but I am coming."]),
     ("Dorothea's Ring", "D. Marl", None, [
         "A tax man took my ring in the bad year. I was glad. I never told anyone.",
         "Every night for eleven years I had prayed for some way to be rid of it that would not be my fault.",
-        "If he should ever try to bring it back, tell him I moved to {there}. Tell him I moved to the moon."]),
+        "If he should ever try to bring it back, tell him I moved away. Tell him I moved to the moon."]),
     ("The Night Watch", "Joss, Third Bell", ("city", "castle", "fortress", "sky", "carved"), [
         "All's well at first bell.\nAll's well at second bell.\nAt third bell someone on the far wall called back, 'All's well.'",
         "There is nobody posted on the far wall.\n\nI called again. It answered again, and it had learned my name.",
@@ -98,7 +98,7 @@ TALES = [
     ("The Quiet Game", "Written small", None, [
         "Mother says it is a game and whoever is quietest wins. We are in the cupboard under the stairs. I am winning.",
         "It went past the door. It has a lot of feet.",
-        "Mother says the game is finished and we both won. She is crying, but in the good way. We are going to go and live in {there}."]),
+        "Mother says the game is finished and we both won. She is crying, but in the good way. We are going to go and live by the sea."]),
     ("The Gravedigger's Accounts", "Mossop", ("city", "ruins", "castle", "small"), [
         "Item: one grave, deep.\nItem: one grave, shallow, by request.\nItem: one grave, filled in again, as he had got better.",
         "Item: one grave, dug for nobody. I had the afternoon free and the soil was good.",
@@ -116,7 +116,7 @@ TALES = [
         "Mine has learned one sentence of its own making. It says it each evening when I cover the cage.\n\n'And how was yours?'",
         "I had never once been asked. I uncovered the cage. We talked until morning."]),
     ("The Unfinished Song", "Wren Tallow", None, [
-        "I have the first line and the last line. I have walked from {there} looking for the middle.",
+        "I have the first line and the last line. I have walked for a month looking for the middle.",
         "A shepherd gave me a verse and took my coat. A widow gave me a verse and took nothing, and that one hurts to sing.",
         "I think now that it will not be finished. I think that that is what the last line has been saying."]),
     ("A Warning About Geese", "Constable Ruddock", None, [
@@ -149,7 +149,7 @@ TALES = [
         "This spring there was nothing wrong with him at all. He stood in the door turning his hat around, and I said, 'Well, sit down then.'"]),
     ("The Man Who Sold Weather", "Jericho Fipps", None, [
         "Rain, two emeralds. Sun, three. I looked at the ants and I took my chances, and I was right more often than the priests.",
-        "Then a farmer near {there} asked for snow in summer, to see it once more before she died. I couldn't sell her that.",
+        "Then a farmer asked for snow in summer, to see it once more before she died. I couldn't sell her that.",
         "So I climbed the mountain with a barrow. It took eleven trips. She had one white field for the space of an hour. I have retired. I shall not better it."]),
     ("Notes on a Door", "Surveyor Ives", None, [
         "In the lowest hall there is a door. It has no hinges, no handle, and no other side. I have walked all around it.",
@@ -271,7 +271,7 @@ TALES = [
         "That was in the spring. We're on four hundred and six. He's got better. He puts the kettle on when he hears my cart.",
         "I don't need to cross the bridge. I've no business on the other side at all."]),
     ("The Undelivered Crown", "Rider Ansgar", None, [
-        "I was given a crown and a fast horse and told: to {there}, and do not stop. The king there was dead, and his heir must be crowned by dawn.",
+        "I was given a crown and a fast horse and told: ride to the coast, and do not stop. The king there was dead, and his heir must be crowned by dawn.",
         "The horse went lame. I arrived at noon. They'd grown tired of waiting and had elected a woman who sold onions.",
         "She tried it on, to be kind. It didn't suit her. I have it here in a sack somewhere. She was the best ruler they ever had."]),
     ("Snow", "Unsigned", None, [

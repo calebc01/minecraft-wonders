@@ -15,8 +15,8 @@ SEPARATION = 11 / 20
 LESSER = {"small": 3, "hut": 5, "cave": 1.6, "bones": .5, "lighthouse": .25, "monument": 2}
 AROUND = {"city": (4, 7), "carved": (2, 4), "ruins": (2, 4), "castle": (1, 3), "fortress": (0, 1), "hold": (0, 2), "pyramid": (0, 2), "tree": (0, 1)}      # monuments near each
 MARVELS = .95                                 # one-of-a-kind sights per 1000 x 1000 blocks; at least three, and never the same one twice in a world
-LOST = .18                                    # chance that a castle no star has hit stands in ruins all the same
-AGED = .33                                    # chance that a city no star has hit has simply crumbled with age, and is all but gone
+LOST = {"castle": .42, "fortress": .4, "carved": .5}      # chance that one no star has hit stands in ruins all the same
+AGED = .55                                    # chance that a city no star has hit has simply crumbled with age, and is all but gone
 WATERED = .2                                  # chance that a city has an aqueduct; no world has more than one
 EYRIES = .2                                   # mountain towers per 1000 x 1000 blocks, where there are mountains
 # How often each great kind should turn up relative to the others.
@@ -208,7 +208,7 @@ class Planner:
             k = R // 4
             sides = [h[k:-k, -4:].mean(), h[:4, k:-k].mean(), h[k:-k, :4].mean(), h[-4:, k:-k].mean()]
             mid = np.median(h)
-            return self.add("castle", x, z, bx, R=R, rot=int(np.argmin([abs(q - mid) for q in sides])), crater=self.rng.ch(STRUCK["castle"]), lost=self.rng.ch(LOST))
+            return self.add("castle", x, z, bx, R=R, rot=int(np.argmin([abs(q - mid) for q in sides])), crater=self.rng.ch(STRUCK["castle"]), lost=self.rng.ch(LOST["castle"]))
 
     def hold(self):
         W, L = hold.WIDE, hold.LONG
@@ -319,7 +319,7 @@ class Planner:
         t = self.best(1600, score)
         if t:
             _, bx, rot, F, x, z = t
-            return self.add("fortress", x, z, bx, rot=rot, y=F)
+            return self.add("fortress", x, z, bx, rot=rot, y=F, lost=self.rng.ch(LOST["fortress"]))
 
     def carved(self):
         """A tall mountain with one steep side to live in, and level ground at its foot for a gate."""
@@ -353,7 +353,7 @@ class Planner:
                     if self.fits(*bx, 318, 319) and self._core(s, k * 4, F, T): best = (q, bx, rot, F, k * 4, x, z)
         if best:
             _, bx, rot, F, front, x, z = best
-            return self.add("carved", x, z, bx, rot=rot, y=F, front=front)
+            return self.add("carved", x, z, bx, rot=rot, y=F, front=front, lost=self.rng.ch(LOST["carved"]))
 
     def _core(self, s, front, F, T):
         """The stair, hall, gate and pit of a carved city need clear rock. Its rooms can work around a few protected places."""

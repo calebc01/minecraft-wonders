@@ -7,7 +7,7 @@ from ..styles import surface_style, STONE, WHITE, TUFF, BRICK, DEEP, BLACK
 from ..voxel import Mix, Vox, arch, helix, noise, overgrow, rubble, ruin
 from ..world import Canvas
 from . import pieces
-from .decay import unhang, weather
+from .decay import hollow, unhang, weather
 from .scars import crater
 from .parts import (gallery, building, candles, cathedral, column, full, ladder_shaft, lantern, maze, round_tower, stairwell,
                     statue, tree)
@@ -462,6 +462,7 @@ def build(world, ctx, site):
     if getattr(site, "aqueduct", None):
         cistern_tower(c, ctx, st, site, T)
     D = np.hypot(*np.ogrid[c.o[0] - site.x:c.hi[0] - site.x + 1, c.o[2] - site.z:c.hi[2] - site.z + 1])
+    out["info"].update(hollow(c, ctx, np.where(D < R + 3, T, g)))
     out["info"].update(weather(c, ctx, np.where(D < R + 3, T, g), D < R + 8))
     if getattr(site, "crater", False):
         rad, q, cr = min(R * .36, r.i(22, 28)), R * r.f(.42, .55), out["crypt"]

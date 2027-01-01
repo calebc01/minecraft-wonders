@@ -164,7 +164,7 @@ SMALL = [
         "There was a note in the pocket, just like this one. I laughed too.\n\nIt does fit you, doesn't it? It always fits. I'm sorry. Look behind the door."]),
 ]
 
-# The clue book of such a place, and what other books say when they point to it. As in lives.py.
+# The book about such a place, as in lives.py.
 OPEN = [
     "Nobody has ever seen a light go out in {name}. Nobody has ever seen who lights them, either.", "I've come to {name} to find my sister. Her knitting is on the chair. It's warm.",
     "Inventory of {name}, made for the Crown.\n\nEverything: present.\nEveryone: see below.", "You've noticed it too, then. How clean it is. How quiet {name} is, for somewhere so clean.",
@@ -177,16 +177,6 @@ NOW = [
     "I asked in every village for ten miles around. They say, 'Oh, they're lovely people.' They say 'they're.' Not one has seen them since the frost.",
     "I found their coats, and their boots, and their money. I found a half-peeled apple. It was still white.", "There's a cat. It walks from door to door in the evening, and it stops at each, and it purrs, and it looks up at nobody.",
     "They left their own accounts of it, up and down the place. They don't agree. I believe all of them.",
-]
-ROADS = [
-    "Go {way} to {to}, if you like a riddle. The lamps are lit, the beds are made, and there's no one there.\n\n{at}", "I delivered a letter to {to}. I knocked on every door. Someone had just been in every room.\n\n{at}",
-    "There's nothing wrong with {to}. That is what's wrong with it. {far} paces, {way}.\n\n{at}", "If you should learn what happened at {to}, write it on something, and leave it where I'll find it.\n\n{at}",
-    "They've stopped answering at {to}. We can see their lights from here, to the {way}. We wave a lantern. Nothing waves.\n\n{at}", "My uncle went {way} to {to} to ask after some cousins. He sent word that he'd found them. He didn't say anything else.\n\n{at}",
-    "A place shouldn't be that tidy with nobody in it. Look at {to} for yourself.\n\n{at}",
-]
-WHY = [
-    "Read what they left there. There are three accounts, by three hands. Then sleep somewhere else.", "It isn't a ruin. I almost wish it was. You know where you are with a ruin.", "Nothing will hurt you in the streets. I'm nearly sure of it. I still walked backward out of the gate.",
-    "Take whatever you need. They don't seem to be using it. But I would say thank you, out loud.", "Look for the books. It was somebody's idea to leave them out.", "If a bell rings while you are there, I would very much like to know who rang it.",
 ]
 PARTING = [
     "I'm staying one more night. Just the one.", "There. I heard it again. It sounded like chairs.", "If I'm not here when you read this, my coat will be.", "The kettle has just started to sing. I didn't put it on.",

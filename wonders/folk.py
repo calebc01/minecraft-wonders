@@ -16,11 +16,13 @@ from .world import NSEC, YMIN, Canvas, WorldError
 # Raiders hold all of a great place, not just its heart: (how far out they stand guard, how far below the heart, how far above).
 HELD = {"city": (95, 24, 40), "carved": (62, 24, 44), "sky": (64, 24, 40), "castle": (54, 20, 40), "fortress": (48, 28, 40), "strip": (150, 80, 30), "nether": (76, 24, 40)}
 # Kinds not listed are ruins and always empty: dwarf-holds, pits, pyramids, fallen cities, bones and small ruins. So is anywhere a star fell.
-WHO = {"city": (.68, .27, (13, 20), 60), "carved": (.68, .27, (12, 18), 40), "sky": (0, 1, (12, 16), 56), "castle": (.5, .45, (7, 11), 32),
-       "tree": (.92, 0, (3, 5), 22), "fortress": (.28, .67, (8, 12), 36), "strip": (.4, .35, (6, 10), 32), "eyrie": (.42, .5, (2, 4), 20),
+# What is left of a great civilization: most of it lies in ruins (planner.py), raiders squat in the better part of the rest, and here and there people keep a place up.
+WHO = {"city": (.3, .65, (13, 20), 60), "carved": (.3, .65, (12, 18), 40), "sky": (0, 1, (12, 16), 56), "castle": (.25, .7, (7, 11), 32),
+       "tree": (.92, 0, (3, 5), 22), "fortress": (.1, .85, (8, 12), 36), "strip": (.2, .5, (6, 10), 32), "eyrie": (.25, .65, (2, 4), 20),
        "lighthouse": (.92, 0, (1, 2), 12), "hut": (.86, .08, (1, 1), 9), "cave": (.88, .85, (2, 5), 26)}
-WEAR = {"villagers": .1, "illagers": .55, None: 1.0}                          # how the place looks for it: tidy, shabby but standing, a ruin
+WEAR = {"villagers": .1, "illagers": .62, None: 1.0}                          # how the place looks for it: tidy, shabby but standing, a ruin
 GREAT = ("city", "carved", "sky", "castle", "tree", "fortress", "strip")
+CAUSES = ("monsters", "unknown", "raiders", "wells")                             # annals.py tells these
 RUINED = 1.3                                                                   # a city or castle that was struck, or simply lost
 LASTING = ("carved", "sky", "tree", "lighthouse", "hut", "cave")                         # these never look ruined, so one that is empty needs a reason
 WORK = {"farmer": "composter", "librarian": "lectern[facing=@]", "cleric": "brewing_stand", "armorer": "blast_furnace[facing=@]", "butcher": "smoker[facing=@]",
@@ -529,7 +531,7 @@ def fates(seed, sites, much=1.0):
         for k, s in enumerate(those):
             a, b = WHO[s.kind][0] * much, WHO[s.kind][1] * much
             if s.kind == "cave":                                         # who carved it decides who could be living in it
-                a, b = (a, 0) if "'s " in s.name else (a * .6, b * .35)
+                a, b = (a, 0) if "'s " in s.name else (a * .45, b * .6)
             u = (k + r.f()) / len(those) * max(1, a + b)
             s.folk = "villagers" if u < a else "illagers" if u < a + b else None
     # Somewhere great always has people in it, and somewhere great has always been taken.
@@ -549,6 +551,9 @@ def fates(seed, sites, much=1.0):
         if s.folk: s.wear = WEAR[s.folk]
         if s.kind == "sky" and s.folk: s.level = 3                           # wings are worth a fight
         elif s.folk == "illagers" and s not in great: s.level = r.pick([1, 1, 2]) if s.kind != "hut" else 1
+    empty = r.shuffled(s for s in sites if s.major and not s.folk and not s.mystery)       # why each of them was left: dealt evenly, like the rest
+    for s in sites: s.cause = None
+    for k, s in enumerate(empty): s.cause = "star" if getattr(s, "crater", False) else CAUSES[k % len(CAUSES)]
     for s in sites:
         if s.kind == "nether": s.wear, s.horde = WEAR["illagers"], much > 0
     for s in sites:                                                       # a monument is looked after by the people who can see it

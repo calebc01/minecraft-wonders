@@ -116,7 +116,10 @@ def run(path, seed=None, spacing=SPACING, radius=None, only=None, protect=10, lo
     for o, (s, ctx) in zip(out, entries): o.update({q: ctx.stats[q] for q in ("chests", "barrels", "relics", "spawners")}, **getattr(s, "people", {}))
     for q in ("chests", "barrels", "relics", "spawners"): total[q] = sum(ctx.stats[q] for _, ctx in entries)
     books = library.bind(w, seed, entries, sites, used)
-    for o, n_ in zip(out, books): o["books"] = n_
+    for o, n_, (s, _) in zip(out, books, entries):
+        o["books"] = n_
+        if getattr(s, "book", None): o["book"] = s.book
+        if getattr(s, "cause", None): o["cause"] = s.cause
     total["books"] = sum(books)
     log(f"Saving {len(w.dirty):,} chunks...")
     w.save()

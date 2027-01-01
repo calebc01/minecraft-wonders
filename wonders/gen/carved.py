@@ -2,7 +2,7 @@
 windows on the cliffs, dungeons far below, and one spiral stair joining all of it to a tower on the peak."""
 import math
 import numpy as np
-from .decay import weather
+from .decay import breach, hollow, weather
 from ..blocks import AIR, B, is_air, is_ground
 from ..styles import DEEP, STONE, TUFF, WHITE
 from ..voxel import FACE, Mix, Vox, arch, helix, landing, noise, overgrow, rubble, ruin
@@ -451,6 +451,10 @@ def build(world, ctx, site):
         x, z = round(math.cos(a) * (WELL + 1)), round(math.sin(a) * (WELL + 1))
         if not v.air(x, y, z): v.set(x, y, z, "shroomlight" if r.ch(.7) else "ochre_froglight")
     ctx.secret = "oubliette"
+    if getattr(site, "lost", False):                                        # the mountain has begun to take it back
+        out = [(x, s["y"], z, dx, dz) for s in q.storeys if s["theme"] != "prison" for x, z, _, _, _, ways in q.spaces(s) for dx, dz in ways]
+        seen["breaches"] = breach(v, ctx, v.g, out, r.i(6, 10))
+    seen.update(hollow(v, ctx, v.g))
     seen.update(weather(v, ctx, v.g, np.ones_like(v.g, bool)))
     x, z = v.world(0, G + 6)
     site.entrance = (x, F, z)

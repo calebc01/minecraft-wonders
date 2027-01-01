@@ -30,7 +30,7 @@ More: [one-of-a-kind sights](docs/one-of-a-kind.jpg), [landmarks](docs/landmarks
   Rare: about one world in three has one, and never more than one. Under those held by piglins, rough tunnels run to the nearest gold, which is gone; other ores are left alone.
 - **One-of-a-kind sights**: 60 strange things, no more than one of each in a world: a whale with a village on her back, a crashed starship with its lights still flashing
   at the end of its furrow, a broken galleon, a beanstalk, a crab wearing a castle, a piano you can play by walking on it, a wave that stopped. A 3000-block world gets about nine, chosen to suit
-  the land and never repeated, so two worlds rarely share many. Each has its own story to read and at most three chests, and books elsewhere hint at where some of them are.
+  the land and never repeated, so two worlds rarely share many. Each has its own story to read and at most three chests.
 - **Monuments**: 46 kinds of building and statue (chapels, mosques, pagodas, temples, tombs, colossal figures, windmills, observatories...). They stand among the houses of
   cities, on their outskirts, and now and then alone in the wild. Each city leans toward one or two traditions, which also decide whether a cathedral, grand mosque,
   pantheon or great temple stands on its plaza. Arches, wayside shrines, statues and graves line the roads. All of it decays like its neighbors.
@@ -50,7 +50,7 @@ More: [one-of-a-kind sights](docs/one-of-a-kind.jpg), [landmarks](docs/landmarks
 - **Cave dwellings** cut by hand into steep mountainsides, from one snug room to a warren on several levels. Hermits, monks, smugglers, miners and others lived in them.
 - **Small ruins**: watchtowers, stone circles, temples, colossi, barrows and lone arches. Now and then, a lighthouse or a giant's skeleton.
 
-Most places that still stand are lived in, by villagers or by raiders. Ruins are truly abandoned. See "Who lives there" below.
+This is what remains of a once great civilization. Ruins are the most common sight, then old strongholds that raiders have moved into, and now and then a city or castle that villagers still keep up. Ruins are truly abandoned. See "Who lives there" below.
 
 ![Steps to a mountain city, a bridge to a fortress, and two drawbridges](docs/roads-to-the-gate.jpg)
 
@@ -110,14 +110,14 @@ Huts and small ruins are scattered thinly in between. Use `--spacing 1000` for r
 
 ## Who lives there
 
-- **Villagers** live in many of the cities, castles, world trees, lighthouses, huts and caves. They have names, beds, jobs, gardens, a bell, lit streets
+- **Villagers** live in a few of the cities and castles, and in most world trees, lighthouses, huts and caves. They have names, beds, jobs, gardens, a bell, lit streets
   and usually an iron golem. An elder sells one relic. Masonry, roads and bridges are kept up. Only the lived-in quarter is safe: catacombs and depths keep their monsters.
-- **Raiders** hold others, mostly fortresses, castles and mountain towers, and those are shabby but mostly standing. Many keep a captive in a cell: press the button to free them, but deal with the
+- **Raiders** hold more than villagers do: old cities, castles, fortresses and mountain towers, all decaying but mostly standing. Many keep a captive in a cell: press the button to free them, but deal with the
   guards first, since they attack villagers. A freed captive sells a relic for one emerald.
 - **Sky cities** always belong to the storm: about a dozen breezes, four evokers, an illusioner and a witch, with a guard of their own on the isle that holds the wings.
 - **Nether cities** belong either to piglins (with brutes and hoglins) or to wither skeletons and blazes. Gold armor calms ordinary piglins, but not brutes.
 - Creatures placed in these cities never despawn, so they are still there when you come back. Spawners in the streets replace the ones you kill, day or night, while you are within 24 blocks.
-- **Nobody** lives in dwarf-holds, pits, pyramids, fallen cities, small ruins, or anywhere a star has fallen.
+- **Nobody** lives in dwarf-holds, pits, pyramids, fallen cities, small ruins, or any city, castle or fortress that lies in ruins.
 - **Mysteries**: once in a while a landmark stands empty but in perfect order, with the lamps lit and the beds made. Three books, by three hands, lie about the place.
   About every other 3000-block world has a great one. Empty huts, caves, lighthouses and lone towers can have a small one.
 
@@ -125,6 +125,9 @@ Huts and small ruins are scattered thinly in between. Use `--spacing 1000` for r
 
 How a place looks tells you who has it. Villagers keep it whole. Where raiders live, roofs have holes, walls are chipped and a tower may have fallen. Ruined cities and castles
 are real ruins: broken walls, open roofs, fallen towers with their rubble where it landed, and moss, vines and trees growing through.
+The decay goes all the way down. In the catacombs, cells and mines below them, and all through a ruined mountain city, roofs have caved in, lamps have gone out,
+roots and webs hang over everything, and monsters have moved in. A cave-in never blocks the way: there is always room to climb over it.
+Of the walled and mountain cities and the castles, about half or more are ruins, 25 to 35% are held by raiders and 13 to 17% by villagers.
 
 Raiders hold the whole of a place. The captain keeps a small bodyguard in the middle, and the rest stand watch in ones, twos and threes through the streets, halls and towers.
 
@@ -136,7 +139,7 @@ Raider strongholds come in three difficulties, and the loot follows:
 | 2 | Adds an evoker or illusioner, a witch, sometimes a ravager, and some enchanted weapons | Raiders' spoils, bigger hoards |
 | 3 | About 40% more of them: evokers, an illusioner, a witch, ravagers with riders, better weapons | An extra hoard, the best chests, relics in every hoard |
 
-Places where villagers live have less treasure than average. Clue books say who holds the place they point to, and warn about the worst ones.
+Places where villagers live have less treasure than average. 
 
 ## How it works
 
@@ -152,7 +155,7 @@ Everything is plain Python with numpy and scipy. No Minecraft code is included o
 4. **Decide what happened there.** [folk.py](wonders/folk.py) settles whether villagers, raiders or nobody holds each place, and how dangerous it is. That decides its upkeep, loot, guards and stories.
 5. **Build.** Each kind of place has a generator in [wonders/gen](wonders/gen). It composes rooms, walls, stairs and towers in a block array and fits them to the ground.
    [decay.py](wonders/gen/decay.py) then ages the result: it breaks walls, opens roofs, topples towers and lets moss and vines in.
-6. **Fill.** [loot.py](wonders/loot.py) places chests and thins them where they crowd together. [library.py](wonders/library.py) assigns the books once every site is known, so clues point to real places
+6. **Fill.** [loot.py](wonders/loot.py) places chests and thins them where they crowd together. [library.py](wonders/library.py) assigns the books once every site is known, so that each suits who lived there and why they left
    and no story repeats.
 7. **Save.** Only the chunk sections that changed are written, and protected ones are put back exactly as they were. Minecraft works out the lighting again when you first visit.
 
@@ -172,7 +175,7 @@ so you can spot it, disarm it, or set it off from a distance. With `--no-spawner
 - `wonders.json` in the world folder lists every site with coordinates. It is all spoilers.
 - Works on Java Edition worlds from 1.21 on. Bedrock is not supported. So far it has only been run on Windows.
 - The first time you visit a site the game works out its lighting, so expect a brief stutter.
-- Each great site has exactly one clue book, on a lectern or in a chest, that points to another site. Other books are tales and hermits' notes, chosen to suit
+- Each great site has exactly one book about itself, on a lectern or in a chest: who lives there now, or why the people left (the wells dried up, raiders burned it or drove them out, monsters made it unsafe, or nobody knows, and only explorers have left notes). No book mentions any other place. Other books are tales and hermits' notes, chosen to suit
   the place and whoever lives there, and none repeats within a world. A lectern can be empty.
 - Barrels hold everyday stores (food, fuel, wool, the odd tool). The treasure is in the chests.
 - Villagers can die: monsters at night and any raiders they meet are a real danger to them.
@@ -184,7 +187,7 @@ so you can spot it, disarm it, or set it off from a distance. With `--no-spawner
 
 - `python tools/walk.py WORLD [ORIGINAL]` walks every site like a player and reports chests it cannot reach.
 - `python tools/loadcheck.py WORLD` reads the changed land with Minecraft's own code and reports anything it dislikes.
-- `python tools/books.py WORLD` checks that no book repeats and that each great site has one clue book.
+- `python tools/books.py WORLD` checks that no book repeats and that each great site has one book about itself, and that none mentions another place.
 - `python tools/floating.py WORLD [ORIGINAL]` checks that every aqueduct stands on the ground.
 - `python tools/plugged.py WORLD ORIGINAL` checks that the dry caves a strip mine broke into still stand open, and shows what closes the flooded ones.
 - `python tools/spread.py WORLD...` measures how well the enemies of each place are spread over it.

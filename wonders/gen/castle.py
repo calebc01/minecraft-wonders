@@ -5,7 +5,7 @@ from ..blocks import AIR, B, is_air, is_full
 from ..styles import surface_style, STONE, DEEP
 from ..voxel import CW, FACE, Mix, Vox, arch, noise, overgrow, rubble, ruin
 from ..world import Canvas
-from .decay import unhang, weather
+from .decay import hollow, unhang, weather
 from .scars import crater
 from .parts import building, candles, full, furnish, lantern, gallery, maze, round_tower, stairwell, tree
 
@@ -163,6 +163,7 @@ def build(world, ctx, site):
             if B("grass_block") == top: tree(c, px + 5, G, pz + 1, "oak", 7)
             break
     info = dict(towers=n + 2, keep=f"{e}x{e}, {keepfl} floors", outbuildings=built, cells=len(P_))
+    info.update(hollow(c, ctx, np.where(core, P, g)))
     info.update(weather(c, ctx, np.where(core, P, g), core | (dist < 9)))
     if getattr(site, "crater", False):                  # it struck anywhere but the gate
         t = math.atan2(fz, fx) + r.f(.45, 1.55) * math.pi

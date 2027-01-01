@@ -1,10 +1,10 @@
 """What the books say where somebody lives: villagers who have made a home of a place, or raiders who have taken one.
 
 library.py holds the words for places that stand empty. Decks here are keyed by who is there now.
-{name}, {full} and {who} as in library.OPENINGS; {to}, {way}, {far} and {at} as in library.ROADS.
+{name} is the place, {full} the place with its kind, {who} the author.
 """
 
-# The first page of a clue book: who is writing, then how things stand.
+# The first page of the book about a place: who is writing, then how things stand.
 OPEN = {
     "villagers": [
         "Welcome to {name}! Wipe your feet. If you have come about the goat, it is not our goat.",
@@ -86,57 +86,22 @@ NOW = {
         "They had a truce with us for a week. On the eighth day they explained to us what they'd thought the word meant.",
     ],
 }
-# Sends the reader on to a place where somebody lives.
-ROADS = {
+# The second page: an ordinary entry.
+DAY = {
     "villagers": [
-        "If you want a hot supper, go {way}. {far} paces will bring you to {to}. Say that you're a friend of mine. They'll feed you anyway.\n\n{at}",
-        "My cousin has moved to {to}, {way} of here. She writes that the air is thin and that the neighbors are not.\n\n{at}",
-        "They have lit the lamps again at {to}. On a clear night it's one more star, low down, to the {way}.\n\n{at}",
-        "We send our cheese {way}, to {to}, and they send us back candles. Neither of us has ever said who's getting the better of it.\n\n{at}",
-        "A road is only as good as who's at the end of it. At the end of ours is {to}, {far} paces {way}, and they've swept it.\n\n{at}",
-        "If you are tired of ruins, go to {to}. There are people in it. They'll want to know what you've seen, and you must lie a little.\n\n{at}",
-        "I owe a man at {to} for a hat. If you are going {way}, tell him that it blew off, and I'd like another.\n\n{at}",
-        "The peddler's round goes here, then {way} to {to}, then home. He says they drive a hard bargain, but they throw in a bun.\n\n{at}",
-        "When my knees were good I'd walk to {to} for the dancing. {far} paces there. It always felt like more coming back.\n\n{at}",
-        "They're looking for a blacksmith at {to}. They're looking for a doctor too, since the last blacksmith.\n\n{at}",
-        "Somebody at {to} is teaching the children to read. I'm sending this book on when I have finished with it. Go {way}.\n\n{at}",
-        "You can tell you are getting near {to} when the road stops trying to kill you.\n\nIt's {way}, {far} paces.\n\n{at}",
+        "Today: swept the steps, mended a bucket, and had a long talk with Jonas about onions.", "Market day. Sold all of the eggs. Bought a hat, and then had to buy more eggs.",
+        "We painted the railings. Nobody told the cat. There's a green cat now.", "The carrots came up well. We've had carrot soup, carrot bread, and carrots.",
+        "Mended the fence by the sheep. Counted the sheep. Went to look for two sheep.", "Rain in the morning, so we sorted candles. Sun in the afternoon, so we put the washing out.",
+        "Hob's boy has learned to whistle. He's done it since breakfast. We're all very pleased for him.", "The smith made a new hinge for my gate. It doesn't squeak. I keep going out to check.",
+        "Nine of us went down to cut wood. We had bread and cheese on a log, and then carried the log home too.", "Spelling test at the school. 'Lantern' was hard. Nobody got 'neighbor.'",
+        "I've been asked to write something every day. Today I had a bath.", "We had a meeting about the drains. It went on a while. The drains are going to be looked at.",
+        "Made a shelf. Put a pot on it. The shelf held. I've put up a second pot.", "The iron golem stood in the bean patch all day. He wasn't doing any harm, so we picked round him.",
     ],
     "illagers": [
-        "Do not go {way}. {to} is {far} paces off, and it's theirs now.\n\nI'm writing down where, so you can be certain to miss it.\n\n{at}",
-        "They took my brother to {to}. I'm too old to go and get him. You don't look too old.\n\n{at}",
-        "Black banners over {to}. I saw them from the ridge, looking {way}, and I have not had the fire lit since.\n\n{at}",
-        "Everything they've stolen between here and the sea is at {to}. I'm not suggesting anything. I am only telling you where it is.\n\n{at}",
-        "WANTED, by the folk of three valleys: whoever will go {way} to {to}, and make them stop.\n\n{at}",
-        "You'll know that you are near {to} by the road. They let it go to pieces, and then they watch the pieces.\n\n{at}",
-        "A man with an arrow in his hat told me about {to}. {far} paces, {way}. He'd run the whole of it.\n\n{at}",
-        "They march out of {to} at the new moon, and they come back heavier. It's {way} of here, and I sleep with my boots on.\n\n{at}",
-        "I was a cook at {to} until they came. I left by the kitchen drain. I left a pie, too, and that is what I'm angry about.\n\n{at}",
-        "From a dead raider's coat: a button, a biscuit, and a map to {to}.\n\n{at}\n\nThe biscuit was good.",
-        "If a gray man asks you the way to {to}, he's lost. Send him anywhere else. If he asks you the way to here, run.\n\n{at}",
-        "Two went {way} to parley at {to}. Their horses came home. The horses won't talk about it either.\n\n{at}",
-    ],
-}
-# Said of that other place. Raiders get a second set for the strongholds that are truly dangerous.
-WHY = {
-    "villagers": [
-        "Bring something to trade. They've no use for gold, but they'd do a great deal for coal and string.", "Ask for the elder. The elder has a thing or two put by that you won't find in any shop.",
-        "Be kind to the iron one. He takes things to heart.", "They'll sell you bread. They'll give you advice. The bread is worth having.",
-        "It isn't rich, but it's lit, and you'll sleep.", "Stay up on the lit streets, and leave the cellars to whatever's in them.",
-        "They've children there, and a bell, and a bean patch. You've no idea how rare that is. Or perhaps you have.", "Mind your manners there, and mind the cats.",
-        "They'll tell you the place is perfectly safe. They mean the top half.", "It was as dead as this, once. I like to think about that.",
-        "Somebody there will try to sell you a carrot for an emerald. Haggle. They enjoy it.", "They leave a lamp in the window for travelers. Nobody remembers who asked them to.",
-        "There's a bed for anyone who asks, and a list of chores for anyone who stays.", "They'll want your news. Bring some, even if you have to make it up.",
-        "If the bell rings, get indoors with everyone else, and ask your questions afterward.", "Don't take vegetables from the garden. They know every one of them by name.",
-    ],
-    "illagers": [
-        "A few bows and a lot of shouting. A steady hand could turn them out.", "They're lazier than they look. The back way is hardly ever watched.", "Not many of them, they say. But then, it's they who say it.",
-        "They post one man on watch, and he's asleep by moonrise.", "If there's somebody in the cell, deal with the guards first. They don't like to see a door opened.", "It's only a small nest. Small nests still sting.",
-    ],
-    "strong": [
-        "Don't go there alone. Don't go there on a whim. Make a will, and go there with friends.", "They have everything that's cruel under one roof: axes, spells, and a beast with a saddle on. Their treasury is worth it. Few have been able to say so.",
-        "The worst of them all are there, and they've kept the best of everything for themselves.", "An army broke itself on it. If you must go, eat first, and carry a shield, and don't stand where he's pointing.",
-        "Whoever holds it can call things out of the air. Kill the one in robes. Then kill whichever of the other ones is real.", "I'd need nine good men and a tenth to carry the milk. I'm told that milk helps.",
+        "Duty list for today: gate, wall, beast, kitchen. Everyone wants kitchen. No one wants beast.", "Swapped my socks for a better pair of socks. The man I swapped with doesn't know it yet.",
+        "It rained, so there was no raid. We did mending. Osk is very good at buttons.", "Lost at cards to the captain. You always lose at cards to the captain. It's safer.",
+        "Supper was late. There was nearly a fight about it. Then supper came.", "We did marching all morning. We went round the yard forty times, and ended up in the yard.",
+        "Somebody has been leaving the gate open. The captain's going to find out who. It was the captain.", "Cleaned my crossbow. Cleaned it again, as the sergeant was coming past.",
     ],
 }
 PARTING = {
