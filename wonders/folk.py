@@ -13,6 +13,8 @@ from .voxel import Rng
 from .world import NSEC, YMIN, Canvas, WorldError
 
 # kind: (chance of villagers, chance of illagers, how many, how far from the heart they live).
+# Raiders hold all of a great place, not just its heart: (how far out they stand guard, how far below the heart, how far above).
+HELD = {"city": (95, 24, 40), "carved": (62, 24, 44), "sky": (64, 24, 40), "castle": (54, 20, 40), "fortress": (48, 28, 40), "strip": (150, 80, 30), "nether": (76, 24, 40)}
 # Kinds not listed are ruins and always empty: dwarf-holds, pits, pyramids, fallen cities, bones and small ruins. So is anywhere a star fell.
 WHO = {"city": (.68, .27, (13, 20), 60), "carved": (.68, .27, (12, 18), 40), "sky": (0, 1, (12, 16), 56), "castle": (.5, .45, (7, 11), 32),
        "tree": (.92, 0, (3, 5), 22), "fortress": (.28, .67, (8, 12), 36), "strip": (.4, .35, (6, 10), 32), "eyrie": (.42, .5, (2, 4), 20),
@@ -61,6 +63,7 @@ free = Table(lambda i: bool(is_air.fn(i)) or bool(_open.fullmatch(STATES[i][0]))
 opaque = Table(lambda i: bool(is_full.fn(i)) and not is_leaf.fn(i) and "glass" not in STATES[i][0] and not STATES[i][0].endswith("ice"))
 floor = Table(lambda i: not free.fn(i) and not is_fluid.fn(i) and not is_leaf.fn(i)
               and not re.fullmatch(r".*_(wall|fence|fence_gate|pane|bars|door|head|skull)|.*campfire|cactus|magma_block|.*chest|lectern|bell|cauldron|hopper|composter|.*candle|.*lantern|flower_pot|potted_.*|.*chain|iron_bars|end_rod|lightning_rod|spawner|powder_snow", STATES[i][0]))
+wild = Table(lambda i: bool(re.fullmatch(r"grass_block|dirt|coarse_dirt|rooted_dirt|podzol|mycelium|stone|andesite|diorite|granite|deepslate|tuff|calcite|(red_)?sand|gravel|clay|mud|moss_block|snow_block|snow|.*ice|.*terracotta|(red_)?sandstone", STATES[i][0])))
 DIRS = {"north": (0, -1), "south": (0, 1), "west": (-1, 0), "east": (1, 0)}
 BACK = {"north": "south", "south": "north", "west": "east", "east": "west"}
 
@@ -81,12 +84,12 @@ def spread(L, dark):
 class Quarter:
     """The lived-in part of a site. Coordinates are x, y, z indices into a box around its heart."""
 
-    def __init__(self, world, ctx, site, home, R, least):
+    def __init__(self, world, ctx, site, home, R, least, down=9, up=26):
         self.w, self.ctx, self.site, self.r, self.R = world, ctx, site, ctx.rng, R
         hx, hy, hz = map(int, home)
         self.c = c = Canvas(world, ctx.rng, hx - R - 3, hz - R - 3, hx + R + 3, hz + R + 3)
-        self.y0 = max(YMIN + 2, hy - 9)
-        self.A = c.arr[:, self.y0 - YMIN:min(hy + 26, 318) - YMIN]             # a view: changes land in the canvas
+        self.y0 = max(YMIN + 2, hy - down)
+        self.A = c.arr[:, self.y0 - YMIN:min(hy + up, 318) - YMIN]             # a view: changes land in the canvas
         self.o = (c.o[0], self.y0, c.o[2])
         self.h = (hx - c.o[0], hy - self.y0, hz - c.o[2])
         X, Z = np.ogrid[:self.A.shape[0], :self.A.shape[2]]
@@ -304,6 +307,38 @@ def places(q, n, gap=3, indoors=None, most=1e9, jitter=20):
     return out
 
 
+def posts(q, n, taken=(), indoors=None, party=(1, 1, 2, 2, 3)):
+    """n spots for enemies, all over the place: small parties, each set down well away from the others."""
+    r, out, held = q.r, [], list(taken)
+    cells = [p for p in sorted(q.reach) if p not in q.taken and (indoors is None or bool(q.roof[p[0], p[1] + 2, p[2]]) == indoors)]
+    if q.site.kind not in ("strip", "sky"):                                  # inside the place, rather than out on the hillside around it
+        laid = [p for p in cells if not wild[q.A[p[0], p[1] - 1, p[2]]]]
+        if len(laid) >= 30 * n: cells = laid
+    R = getattr(q.site, "R", None)
+    if q.site.kind in ("city", "castle", "nether", "sky") and R:
+        inner = [p for p in cells if np.hypot(p[0] - q.h[0], p[2] - q.h[2]) <= R]
+        if len(inner) >= 30 * n: cells = inner
+    if not cells: return out
+    C = np.array(cells)
+    while len(out) < n:
+        some = C[r.g.integers(0, len(C), 14)]                                # a handful at random, and the loneliest of those: even, but never regular
+        k = int(np.argmax([min(_apart(p, o) for o in held) for p in some])) if held else 0
+        post = some[k]
+        near = C[(np.abs(C - post) <= (5, 1, 5)).all(1)]
+        m, size = 0, min(r.pick(party), n - len(out))
+        for p in map(tuple, near[r.g.permutation(len(near))].tolist()):
+            if m >= size: break
+            if all(_apart(p, o) >= 2 for o in held): out.append(p); held.append(p); m += 1
+        if not m: held.append(tuple(post.tolist()))
+        if len(held) > 6 * n + 60: break
+    return out
+
+
+def _apart(a, b):
+    """Another floor is further away than it looks."""
+    return float(np.sqrt((a[0] - b[0]) ** 2 + (2 * (a[1] - b[1])) ** 2 + (a[2] - b[2]) ** 2))
+
+
 def _fresh(r, names):
     """A first name nobody has yet. Once they run out, two people may share one."""
     if len(names) >= len(set(FIRST)): names.clear()
@@ -429,7 +464,11 @@ def garrison(q, n, names, bosses):
     for p, Q in q.room(5, False):
         if q.spare((p,)): q.put(p, "campfire[lit=true]"); q.fill((p,)); break
     who, beasts = muster(r, level, n, kind)
-    at = places(q, len(who), 9, jitter=70) if kind == "sky" else places(q, len(who), 4)
+    if kind in GREAT:                                                         # the leader keeps two close by; the rest hold the whole of the place
+        at = places(q, 1, 4)
+        if len(who) > 6: at = places(q, 3, 4); who[1:3], who[-2:] = who[-2:], who[1:3]
+        at += posts(q, len(who) - len(at), at, party=(2, 2, 3, 3, 4) if level > 2 and kind != "sky" else (1, 1, 2, 2, 3))
+    else: at = places(q, len(who), 4)
     for k, (p, w) in enumerate(zip(at, who)):
         boss = None
         if k == 0 and (kind in GREAT or level > 1):
@@ -441,16 +480,17 @@ def garrison(q, n, names, bosses):
         for k, w in enumerate(("breeze", "breeze", "evoker", "breeze")):
             dx, dz = ((3, 0), (-3, 0), (0, 3), (0, -3))[k]
             _mob(q, (x + dx - q.o[0], y - q.o[1], z + dz - q.o[2]), w, "Keeper of the Wings" if w == "evoker" else None, **(_raider(q, w, level, health=50) if w == "evoker" else {})); got += 1
+    far = r.f(8, 40)
     for p, Q in q.room(3, False, high=4):
         if not beasts: break
-        if any(abs(p[0] - o[0]) + abs(p[2] - o[2]) < 5 for o in at): continue
+        if q.reach[p] < far or any(abs(p[0] - o[0]) + abs(p[2] - o[2]) < 5 for o in at): continue
         rider = {}
         if level > 2:
             _mob(q, p, "pillager", None, **_raider(q, "pillager", level))
             x, _, z = q.at(p)
             rider = dict(Passengers=nbt.lst(nbt.COMPOUND, [q.w.mobs[x >> 4, z >> 4].pop()])); got += 1
         _mob(q, p, "ravager", None, **rider)
-        got += 1; beasts -= 1; at.append(p)
+        got += 1; beasts -= 1; at.append(p); far += r.f(25, 45)                     # two beasts never share a street
     return got, held
 
 
@@ -467,7 +507,10 @@ def horde(q):
     if at:
         _mob(q, at[0], lead, r.pick(TYRANT[power]), **beast(r, lead, q.w.dv), **_raider(q, "", 3, health=80)); n += 1
     for kind, m, inside in HORDE[power]:
-        spots = [p for p in places(q, m + len(at), 7, inside, jitter=70) if p not in at] if kind != "hoglin" else [p for p, Q in q.room(3, False, high=3)][:m]
+        spots = posts(q, m, at, inside)
+        if kind == "hoglin":                                                  # these need room to turn round
+            wide = [p for p, Q in q.room(3, False, high=3)]
+            spots = [wide[min(len(wide) - 1, int(len(wide) * (k + r.f()) / m))] for k in range(m)] if wide else []
         for p in spots[:m]: _mob(q, p, kind, None, **beast(r, kind, q.w.dv)); at.append(p); n += 1
     for x, y, z in getattr(q.site, "miners", ()):                            # still down there, looking for more
         _mob(q, (x - q.o[0], y - q.o[1], z - q.o[2]), "piglin", None, **{**beast(r, "piglin", q.w.dv), **_held(q, "golden_pickaxe")}); n += 1
@@ -550,13 +593,24 @@ def _further(q, spec, be, k):
     return got
 
 
+def _ground(world, ctx, s, home):
+    """All the ground that enemies hold here, or as much of it as there is before the land runs out."""
+    R, down, up = HELD[s.kind]
+    R = min(R, 2 * s.R + 24 if s.kind == "strip" else s.R + 3 if hasattr(s, "R") else R)
+    while True:
+        try: return Quarter(world, ctx, s, home, R, 150, down, up)
+        except WorldError:
+            if R <= 20: raise
+            R -= 6
+
+
 def populate(world, seed, entries):
     """Move everybody in, once all is built."""
     names, bosses, tally = set(), set(), dict(villagers=0, illagers=0, captives=0, mysteries=0)
     for n, (s, ctx) in enumerate(entries):
         if getattr(s, "horde", False):
             keep, ctx.rng = ctx.rng, Rng([seed, 80, n])
-            q = Quarter(world, ctx, s, s.entrance, min(56, s.R + 3), 150)
+            q = _ground(world, ctx, s, s.entrance)
             if q.ok: s.people = {"creatures": horde(q)}; tally["creatures"] = tally.get("creatures", 0) + s.people["creatures"]
             ctx.rng = keep
             continue
@@ -568,7 +622,9 @@ def populate(world, seed, entries):
         reach = min(WHO[s.kind][3], getattr(s, "R", 99) + 3)
         keep, ctx.rng = ctx.rng, Rng([seed, 80, n])
         try:
-            q = Quarter(world, ctx, s, getattr(s, "home", s.entrance), reach, {"hut": 8, "cave": 12, "lighthouse": 12, "eyrie": 40, "tree": 40}.get(s.kind, 150))
+            least = {"hut": 8, "cave": 12, "lighthouse": 12, "eyrie": 40, "tree": 40}.get(s.kind, 150)
+            home = getattr(s, "home", s.entrance)
+            q = _ground(world, ctx, s, home) if s.folk == "illagers" and s.kind in HELD else Quarter(world, ctx, s, home, reach, least)
             if q.ok:
                 m = ctx.rng.i(lo, hi)
                 if s.mystery:

@@ -13,14 +13,14 @@ def people(W):
         for i in r.indices():
             for e in nbt.loads(r.read(i))['Entities'][1][1]:
                 k=e['id'][1][10:]
-                if k in('villager','pillager','vindicator','evoker','witch','ravager','iron_golem','cat') and 'PersistenceRequired' in e and e['PersistenceRequired'][1]: out[tuple(e['UUID'][1].tolist())]=e
+                if k in('villager','pillager','vindicator','evoker','witch','illusioner','breeze','ravager','iron_golem','cat') and 'PersistenceRequired' in e and e['PersistenceRequired'][1]: out[tuple(e['UUID'][1].tolist())]=e
     return out
 if __name__=='__main__':
     W=os.path.abspath(sys.argv[1]); W0=os.path.basename(W); ticks=int(sys.argv[2]) if len(sys.argv)>2 else 12000
     if 'scratch' not in W.lower() and 'temp' not in W.lower(): sys.exit('Only for scratch copies.')
     J=json.load(open(W+'/wonders.json'))['runs'][-1]; sites=[s for s in J['sites'] if 'villagers' in s or 'illagers' in s]
     a=people(W); P=lambda e:[float(v) for v in e['Pos'][1][1]]
-    mine={u:e for u,e in a.items() if any(abs(P(e)[0]-s['entrance'][0])<130 and abs(P(e)[2]-s['entrance'][2])<130 for s in sites)}
+    mine={u:e for u,e in a.items() if any(abs(P(e)[0]-s['entrance'][0])<200 and abs(P(e)[2]-s['entrance'][2])<200 for s in sites)}
     cells={(int(P(e)[0]//16),int(P(e)[2]//16)) for e in mine.values()}; load={(x+i,z+j) for x,z in cells for i in range(-3,4) for j in range(-3,4)}
     print('before',collections.Counter(e['id'][1][10:] for e in mine.values()),'chunks',len(load))
     tmp=tempfile.mkdtemp(prefix='walive-')

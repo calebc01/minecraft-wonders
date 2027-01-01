@@ -119,6 +119,8 @@ Huts and small ruins are scattered thinly in between. Use `--spacing 1000` for r
 How a place looks tells you who has it. Villagers keep it whole. Where raiders live, roofs have holes, walls are chipped and a tower may have fallen. Struck cities and castles
 are real ruins: broken walls, open roofs, fallen towers with their rubble where it landed, and moss, vines and trees growing through.
 
+Raiders hold the whole of a place. The captain keeps a small bodyguard in the middle, and the rest stand watch in ones, twos and threes through the streets, halls and towers.
+
 Raider strongholds come in three difficulties, and the loot follows:
 
 | | Who | Loot |
@@ -178,6 +180,7 @@ so you can spot it, disarm it, or set it off from a distance. With `--no-spawner
 - `python tools/books.py WORLD` checks that no book repeats and that each great site has one clue book.
 - `python tools/floating.py WORLD [ORIGINAL]` checks that every aqueduct stands on the ground.
 - `python tools/plugged.py WORLD ORIGINAL` checks that the dry caves a strip mine broke into still stand open, and shows what closes the flooded ones.
+- `python tools/spread.py WORLD...` measures how well the enemies of each place are spread over it.
 - `python tools/roadmap.py WORLD SEED [SPACING] [map.png]` plans a world without changing it, lists its roads and draws them on a map.
 - `python tools/rails.py WORLD` follows the railway down every strip mine and reports breaks.
 - `python tools/engine.py WORLD` and `python tools/alive.py WORLD` run a scratch copy in the real game engine, to see what changes and how the villagers fare. They write to the world, so never use one you play.
