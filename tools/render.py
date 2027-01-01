@@ -26,6 +26,8 @@ class Tex:
 
     def find(self, name, top):
         n = re.sub(r"^waxed_", "", name)
+        n = re.sub(r"_(bed|wall_banner|banner)$", "_wool", n)
+        n = re.sub(r"^(\w*torch)$", lambda m: m[1].replace("wall_", ""), n)
         if name.endswith("hyphae"): n = n.replace("hyphae", "stem")
         n = {"water": "water_still", "lava": "lava_still", "magma_block": "magma", "snow": "snow", "cut_copper": "cut_copper"}.get(n, n)
         c = []
@@ -36,7 +38,7 @@ class Tex:
             c += ([b + "_top", b] if top else [b + "_side", b, b + "_front", b + "_top", b + "_bottom", b + "_side0"])
         for b in c:
             if b in self.names: return b
-        return {"chest": "oak_planks", "decorated_pot": "terracotta", "skeleton_skull": "bone_block_side", "spawner": "spawner", "grass_block": "grass_block_top",
+        return {"wheat": "wheat_stage7", "carrots": "carrots_stage3", "potatoes": "potatoes_stage3", "beetroots": "beetroots_stage3", "cocoa": "cocoa_stage2", "bubble_column": "water_still", "chest": "oak_planks", "decorated_pot": "terracotta", "skeleton_skull": "bone_block_side", "spawner": "spawner", "grass_block": "grass_block_top",
                 "iron_bars": "iron_bars", "campfire": "campfire_log_lit", "waxed_copper_bulb": "copper_bulb_lit", "redstone_wire": "redstone_dust_dot", "farmland": "farmland_moist", "bell": "gold_block", "dragon_egg": "obsidian", "honey_block": "honey_block_top", "suspicious_gravel": "gravel"}.get(n)
 
     def get(self, name, top):
