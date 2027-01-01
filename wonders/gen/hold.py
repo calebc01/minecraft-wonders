@@ -1,12 +1,17 @@
-"""Dwarf-holds: a colossal pillared hall, a chasm with a slender bridge, a throne rotunda, side halls and mines."""
+"""Dwarf-holds: an upper level of rooms, then a colossal pillared hall, a chasm with a slender bridge, a throne rotunda, side halls, and mines at the
+depth where diamonds lie. Three stairs of about equal length join the surface, the two levels and the mines."""
 import math
 import numpy as np
 from ..blocks import AIR, B, is_air
-from ..styles import BLACK, DEEP
-from ..voxel import Mix, Vox, arch, helix, landing, noise, rubble
+from ..styles import BLACK, DEEP, STONE, TUFF
+from ..voxel import Mix, Vox, arch, helix, noise, rubble
 from ..world import Canvas
+from . import pit, stairs
 from .parts import (battlement, candles, column, full, furnish, gallery, lantern, maze, sarcophagus, skull, stairwell, statue, vaulted)
 
+DIAMONDS = -58                             # feet level of the mines: as deep as one can dig before bedrock, where diamonds are thickest
+OVER = 40                                  # the upper level stands at least this far above the floor of the great hall
+WIDE, LONG = 150, 262                      # room a hold may take up
 ROCK = Mix("deepslate*5 cobbled_deepslate tuff")
 
 
@@ -288,7 +293,7 @@ def make_hold(ctx, F):
     lo, hi = sorted((s * (hw - 1), x))
     v.box(lo, -2, z - 4, hi, 8, z + 4, st.wall); arch(v, "z", z - 2, z + 2, lo, hi, 0, 4, st.wall, 7, st.trim)
     v.box(lo, -1, z - 2, hi, -1, z + 2, st.floor)
-    dy = max(-46 - F, -34)
+    dy = DIAMONDS - F
     phase = stairwell(v, x + s * 5, z, dy, 0, 5, st.wall, st.slab, 8, None, .5 if s > 0 else 0)
     v.cyl(x + s * 5, z, 6, 0, 8, st.wall, 5); v.dome(x + s * 5, 7, z, 6, 5, st.wall, 1.2, AIR)
     v.box(min(x - s, x + s * 2), 0, z - 2, max(x - s, x + s * 2), 4, z + 2, AIR)
@@ -307,61 +312,59 @@ def make_hold(ctx, F):
     return v, st, dict(rooms=built, hall=(2 * hw + 1, spring + rise, nb * bl), length=v.hi[2], floor=F)
 
 
-def build(world, ctx, site):
+def layout(r):
+    """Two different stairs: from the surface to the upper level, and from there to the great hall, whose stair stands at (0, 0)."""
+    a = r.wpick({"pit": 2, "core": 2, "square": 2, "twin": 1.5})
+    b = r.wpick({k: w for k, w in {"pit": 1.5, "core": 2, "square": 2, "spiral": 1}.items() if k != a})
+    ha, hb = pit.hall(a), pit.hall(b)
+    zb = ha + hb + 4 + r.pick([0, 8, 10])
+    return dict(kinds=[a, b], at=[(r.i(-8, 8), zb), (0, 0)], z=(-hb - 3, zb + ha + 3))
+
+
+def levels(G, roof):
+    """Feet levels of the great hall and the upper level: the way down to the diamonds in three equal parts, as far as the land allows."""
+    F = min(round(DIAMONDS + (G - DIAMONDS) / 3), roof)
+    return F, F + max(OVER, round((G - F) / 2))
+
+
+def descent(ctx, st, plan, up, G):
+    """The stairs from the surface (y = G) by the upper level (y = up) to the hall (y = 0)."""
     r = ctx.rng
-    F = site.y
+    za, zb = plan["z"]
+    (a, b), ((ax, az), (bx, bz)) = plan["kinds"], plan["at"]
+    q = pit.stairs.REACH[a][0] + 7
+    v = Vox(r, -pit.HALF - 3, -1, min(za - 3, -14), pit.HALF + 3, G + 27, max(zb, az + q) + 3)
+    mid = r.pick([DEEP, BLACK, TUFF, STONE])()
+    theme = r.pick(["the barracks", "the tombs", "the warrens", "the archive", "the cloister", "the laboratories"])
+    rooms = pit.level(v, ctx, mid, up, [(ax, az, pit.hall(a)), (bx, bz, pit.hall(b))], za + 1, zb - 1, theme, None)
+    pit.apron(v, st, a, ax, az, G)
+    for kind, x, z, y0, y1, ceil, low, high in ((a, ax, az, up, G, pit.CEIL, mid, st), (b, bx, bz, 0, up, 13, st, mid)):
+        stairs.descend(v, ctx, low, kind, x, z, y0, y1, ceil, high)
+        pit.fence_off(v, high, kind, x, z, y1)
+    h = pit.hall(a) - 1
+    for i in (-h, h):                                                         # lights at the foot of the first stair
+        if v.get(ax + i, up, az + i) == AIR and not v.air(ax + i, up - 1, az + i): v.set(ax + i, up, az + i, mid.light)
+    look = pit.mouth(v, ctx, st, a, ax, az, G)
+    ctx.lectern(v, ax + 3, G, az + q - 2, "south")
+    return v, dict(stairs=[stairs.NAMES[k] for k in (a, b)], upper=theme, upper_rooms=rooms, mouth=look)
+
+
+def build(world, ctx, site):
+    r, rot, plan, F = ctx.rng, site.rot, site.plan, site.y
     p, st, info = make_hold(ctx, F)
-    q = p.rotated(site.rot)
-    dx, dz = q.arr.shape[0], q.arr.shape[2]
-    x0, z0 = site.x - dx // 2, site.z - dz // 2
-    c = Canvas(world, r, x0 - 2, z0 - 2, x0 + dx + 1, z0 + dz + 1)
-    c.stamp(p, x0, F, z0, site.rot)
-    # Where did the stair vestibule (local x=0, z=14) end up?
-    lx, lz = -p.o[0], 14
-    d, w = p.arr.shape[2], p.arr.shape[0]
-    for _ in range(site.rot):
-        lx, lz, d, w = d - 1 - lz, lx, w, d
-    sx, sz = x0 + lx, z0 + lz
-    grand_stair(c, ctx, st, sx, sz, F)
-    site.entrance = (sx, int(c.ground()[sx - c.o[0], sz - c.o[2]]) + 1, sz)
-    n = c.commit()
-    return n, info
-
-
-def grand_stair(c, ctx, st, x, z, F, r=8):
-    """The Endless Stair: a wide open well from the hold up to a ruined gate on the surface."""
-    g = c.ground()
-    gx, gz = x - c.o[0], z - c.o[2]
-    zone = g[max(0, gx - 13):gx + 14, max(0, gz - 13):gz + 14]
-    G = int(np.median(zone)) + 1
-    m = np.zeros(g.shape, bool)
-    XX, ZZ = np.ogrid[0:g.shape[0], 0:g.shape[1]]
-    m[(XX - gx) ** 2 + (ZZ - gz) ** 2 <= 15 ** 2] = True
-    c.clear_plants(m, g)
-    c.cyl(x, z, r + 2, F + 14, G - 1, st.wall)
-    c.cyl(x, z, 14, G - 4, G - 1, st.wall)
-    c.where((x - 14, G, z - 14, x + 14, G + 24, z + 14), lambda X, Y, Z: (X - x) ** 2 + (Z - z) ** 2 <= 14.3 ** 2, AIR)
-    c.cyl(x, z, r, F, G + 2, AIR)
-    c.cyl(x, z, r, F - 1, F - 1, st.floor); c.cyl(x, z, 2, F - 1, F - 1, "sea_lantern", 1)
-    ph = ctx.rng.f()
-    helix(c, x, z, 4, r, F, G, 12, st.wall, st.slab, "round", ph, 5, 2, st.fence)
-    for y in range(F + 10, G - 3, 9):         # lamps in the shaft wall
-        a = ctx.rng.f(0, 6.28)
-        c.set(x + round(math.cos(a) * (r + 1)), y, z + round(math.sin(a) * (r + 1)), "shroomlight" if ctx.rng.ch(.6) else st.trim)
-    c.cyl(x, z, 14, G - 1, G - 1, st.floor, r)
-    landing(c, x, z, 4, r + 1, F, G, 12, ph, st.floor)
-    for k in range(10):
-        a = k * math.pi / 5 + .3
-        px, pz = x + round(math.cos(a) * 11.5), z + round(math.sin(a) * 11.5)
-        h = 13 if ctx.rng.ch(.6) else ctx.rng.i(3, 9)
-        column(c, px, pz, G, G + h - 1, st.pillar, st.trim, 1)
-        if h == 13:
-            a2 = (k + 1) * math.pi / 5 + .3
-            q = (x + round(math.cos(a2) * 11.5), G + 13, z + round(math.sin(a2) * 11.5))
-            c.line((px, G + 13, pz), q, st.wall, 1)
-    ctx.lectern(c, x + 12, G, z, "west")
-    ctx.chest(c, x - 12, G, z, "east", "common", .8)
-
-
-def footprint():
-    return 150, 250
+    c = Canvas(world, r, *site.box)
+    dx, dz = pit.turn((0, -1), rot)                                            # from the middle of the site toward the gate
+    hx, hz = site.x + dx * (LONG // 2 - 22), site.z + dz * (LONG // 2 - 22)    # the stair into the great hall
+    def put(v, oz):
+        """Stamp a piece whose stair stands at (0, oz) of its own plan."""
+        ends = [pit.turn((x, z - oz), rot) for x in (v.o[0], v.hi[0]) for z in (v.o[2], v.hi[2])]
+        c.stamp(v, hx + min(q[0] for q in ends), F, hz + min(q[1] for q in ends), rot)
+    put(p, 14)
+    ex, ez = pit.turn(plan["at"][0], rot)
+    ex, ez = hx + ex, hz + ez
+    X, Z = np.ogrid[c.o[0]:c.hi[0] + 1, c.o[2]:c.hi[2] + 1]
+    c.clear_plants(np.maximum(abs(X - ex), abs(Z - ez)) <= stairs.REACH[plan["kinds"][0]][0] + 7, c.ground())
+    v, more = descent(ctx, st, plan, site.upper - F, site.top - F)
+    put(v, 0)
+    site.entrance = (ex, site.top, ez)
+    return c.commit(), dict(**info, **more, legs=[site.top - site.upper, site.upper - F, F - DIAMONDS], mine=DIAMONDS)

@@ -313,6 +313,13 @@ def fence_off(v, st, kind, x, z, y):
                 v.set(i, y, j, st.fence)
 
 
+def apron(v, st, kind, x, z, G):
+    """The paved ground round the stair on the surface."""
+    q = stairs.REACH[kind][0] + 6
+    if kind in ("stepwell", "square", "grand"): v.box(x - q, G - 5, z - q, x + q, G - 1, z + q, st.wall); v.box(x - q, G - 1, z - q, x + q, G - 1, z + q, st.floor); v.box(x - q, G, z - q, x + q, G + 26, z + q, AIR)
+    else: v.cyl(x, z, q, G - 5, G - 1, st.wall); v.cyl(x, z, q, G - 1, G - 1, st.floor); v.cyl(x, z, q, G, G + 26, AIR)
+
+
 def shaft(ctx, plan, leg, top):
     """All of it from the lowest floor (y = 0) to the surface, with the cavern to the south."""
     r = ctx.rng
@@ -330,11 +337,7 @@ def shaft(ctx, plan, leg, top):
     v.box(-h - 2, -2, -h - 2, h + 2, CEIL + 1, h + 2, st[3].wall); v.box(-h, 0, -h, h, CEIL - 1, h, AIR); v.box(-h, -1, -h, h, -1, h, st[3].floor)
     for i in (-h, h):
         for j in (-h, h): v.box(i, 0, j, i, CEIL - 1, j, st[3].pillar)
-    x, z = plan["at"][0]
-    q = stairs.REACH[plan["kinds"][0]][0] + 6
-    square = plan["kinds"][0] in ("stepwell", "square", "grand")
-    if square: v.box(x - q, G - 5, z - q, x + q, G - 1, z + q, top.wall); v.box(x - q, G - 1, z - q, x + q, G - 1, z + q, top.floor); v.box(x - q, G, z - q, x + q, G + 26, z + q, AIR)
-    else: v.cyl(x, z, q, G - 5, G - 1, top.wall); v.cyl(x, z, q, G - 1, G - 1, top.floor); v.cyl(x, z, q, G, G + 26, AIR)
+    apron(v, top, plan["kinds"][0], *plan["at"][0], G)
     for k in (0, 1, 2):
         kind, (x, z), y1 = plan["kinds"][k], plan["at"][k], G - leg * k
         stairs.descend(v, ctx, st[k + 1], kind, x, z, y1 - leg, y1, CEIL, st[k])

@@ -109,6 +109,7 @@ class Mine:
         a = c.arr
         cut = (D <= R) | (F <= g)
         a[cut[:, None, :] & (Y >= F[:, None, :])] = AIR
+        self.drain()
         # The yard is levelled, filled where the land falls away.
         low = np.where(yard, np.where(far == 0, T, T - np.ceil(far * 1.2)), -99).astype(int)
         fill = (Y < low[:, None, :]) & (Y > g[:, None, :])
@@ -127,6 +128,21 @@ class Mine:
             a[i[ok], y[ok], j[ok]] = mat.sample(r, int(ok.sum()))
         self.busy = np.zeros(D.shape, bool)
         self.lay_road()
+
+    def drain(self):
+        """Flooded caves the pit has broken into have run dry, so they stand open like the rest.
+
+        Left full they would be stopped up with stone right at the face. Water below the lowest opening stays, as a pool."""
+        c, a = self.c, self.c.arr
+        Y = np.arange(a.shape[1])[None, :, None] + c.o[1]
+        wet = is_fluid[a] & (Y < self.g[:, None, :] - 1)
+        new = is_air[a] & (a != c.orig)
+        near = np.zeros_like(new)
+        near[1:] |= new[:-1]; near[:-1] |= new[1:]; near[:, :, 1:] |= new[:, :, :-1]; near[:, :, :-1] |= new[:, :, 1:]; near[:, 1:] |= new[:, :-1]
+        s = np.zeros((3, 3, 3), bool); s[:, 1, 1] = s[1, 1, :] = True; s[1, :2, 1] = True      # sideways and up, never down
+        run = ndi.binary_dilation(near & wet, s[:, ::-1], iterations=20, mask=wet)
+        a[run] = AIR
+        self.info["caves drained"] = int(run.sum())
 
     def line(self):
         """The one way down, as neighbouring cells from the back of the yard to the floor."""
@@ -506,11 +522,24 @@ class Mine:
         c.box(a, y - 1, z - 1, a, y - 1, z + 1, i); c.box(a, y, z - 1, a, y + 2, z + 1, o); c.set(a, y + 1, z, "blast_furnace[facing=west]"); c.set(a, y + 3, z, "lightning_rod")
         c.line((a - 1, y + 1, z), (a - 2, y + 1, z), i); c.box(a - 2, y - 1, z, a - 2, y, z, i)
 
+    def ledge(self, k):
+        """The part of bench k one can walk to from the road: caves have opened in some of them and left pieces standing alone."""
+        y = self.level(k)
+        a = self.c.arr
+        j = y - self.c.o[1]
+        firm = (self.L == y) & ~is_air[a[:, j - 1]] & ~is_fluid[a[:, j - 1]] & ~is_plant[a[:, j - 1]]
+        lab, n = ndi.label(firm)
+        on = np.zeros(n + 1, bool)
+        on[np.unique(lab[self.road & firm])] = True
+        on[0] = False
+        return on[lab]
+
     def drifts(self):
         """Where a vein went on into the hill, so did they."""
         c, r, ctx = self.c, self.r, self.ctx
         want, n = r.i(3, 5), 0
-        for _ in range(120):
+        ledge = {k: self.ledge(k) for k in range(1, self.K)}
+        for _ in range(160):
             if n >= want: break
             k, s = r.i(1, self.K - 1), r.i(0, 3)
             if s == self.face and k > self.K - 4 or s == (k - 1) % 4: continue        # the ramp is there, or the last chamber
@@ -518,7 +547,7 @@ class Mine:
             u0 = int(self.rim(k)) - 1
             X = [self.at(s, u, t + w) for u in range(u0 + 3, u0 + deep + 5) for w in range(-4, 5)]
             mouth = [self.at(s, u0 - 1, t + w) for w in (-1, 0, 1)]
-            if any(self.busy[self.ix(*q)] for q in X + mouth) or min(self.L[self.ix(*q)] for q in X) < y + 7 or any(self.L[self.ix(*q)] != y for q in mouth): continue
+            if any(self.busy[self.ix(*q)] for q in X + mouth) or min(self.L[self.ix(*q)] for q in X) < y + 7 or not all(ledge[k][self.ix(*q)] for q in mouth): continue
             for q in X + mouth: self.busy[self.ix(*q)] = True
             n += 1
             (ox, oz), _ = self.side(s)

@@ -204,30 +204,33 @@ class Planner:
             return self.add("castle", x, z, bx, R=R, rot=int(np.argmin([abs(q - mid) for q in sides])), crater=self.rng.ch(STRUCK["castle"]))
 
     def hold(self):
-        W, L = 150, 262
+        W, L = hold.WIDE, hold.LONG
         for need in (30, 26):
+            plan = hold.layout(self.rng)
+            q = stairs.REACH[plan["kinds"][0]][0] + 7
+
             def score(x, z):
                 rot = self.rng.i(0, 3)
                 a, b = (W // 2, L // 2) if rot % 2 == 0 else (L // 2, W // 2)
                 bx = (x - a, z - b, x + a, z + b)
-                h, wet = (None, None)
                 if not self.fits(*bx, -64, 40): return None
-                h, wet = self.h(*bx)
-                lo = int(h.min())
-                F = min(-8, lo - need - 14)
-                if F < -26: return None
-                # The stair head must reach dry, unprotected land.
-                f, e = {0: (0, -1), 1: (1, 0), 2: (0, 1), 3: (-1, 0)}[rot]
-                sx, sz = x + f * (L // 2 - 22), z + e * (L // 2 - 22)
-                hs, ws = self.h(sx - 14, sz - 14, sx + 14, sz + 14)
-                if ws.mean() > .05 or hs.max() - hs.min() > 16: return None
-                k = (sx >> 4) - self.w.c0[0], (sz >> 4) - self.w.c0[1]
-                if self.w.prot[k[0] - 1:k[0] + 2, k[1] - 1:k[1] + 2].any(): return None
-                return (np.median(h) * .3 + self.rng.f(0, 25), bx, rot, F)
+                dx, dz = pit.turn((0, -1), rot)
+                hx, hz = x + dx * (L // 2 - 22), z + dz * (L // 2 - 22)          # the stair into the hall, and the one from the surface
+                ex, ez = pit.turn(plan["at"][0], rot)
+                ex, ez = hx + ex, hz + ez
+                hs, ws = self.h(ex - q, ez - q, ex + q, ez + q)
+                if ws.any() or hs.max() - hs.min() > 14 or hs.min() < 58: return None
+                G = int(np.median(hs)) + 1
+                F, up = hold.levels(G, int(self.h(*bx)[0].min()) - need - 14)
+                if F < -26 or G - up < 20 or G > 120: return None
+                ends = [pit.turn((i, j), rot) for i in (-pit.HALF - 4, pit.HALF + 4) for j in (plan["z"][0] - 4, plan["z"][1] + 4)]
+                lv = (hx + min(p[0] for p in ends), hz + min(p[1] for p in ends), hx + max(p[0] for p in ends), hz + max(p[1] for p in ends))
+                if up + 13 > self.h(*lv)[0].min() or not self.fits(*lv, 40, up + 13) or not self.fits(ex - q, ez - q, ex + q, ez + q, -64, 200): return None
+                return (self.rng.f(0, 25) - max(G - up, up - F, F - hold.DIAMONDS), bx, rot, F, up, G)
             t = self.best(900, score)
             if t:
-                _, bx, rot, F, x, z = t
-                return self.add("hold", x, z, bx, y=F, rot=rot)
+                _, bx, rot, F, up, G, x, z = t
+                return self.add("hold", x, z, bx, y=F, rot=rot, plan=plan, upper=up, top=G)
 
     def pit(self, variant=None):
         variant = variant or self.rng.pick(["lava", "city"])

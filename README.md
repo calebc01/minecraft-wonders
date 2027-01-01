@@ -12,7 +12,7 @@ More: [one-of-a-kind sights](docs/one-of-a-kind.jpg), [landmarks](docs/landmarks
 
 ## What it adds
 
-- **Dwarf-holds**: a stair down through the mountain into pillared halls, forges, bridges over chasms and mines.
+- **Dwarf-holds**: three levels, each about a third of the way down and each with its own stair: an upper level of rooms, then a pillared hall with forges and a bridge over a chasm, then mines at Y -58, where diamonds are thickest.
 - **Mountain fortresses**: a gate and towers cut into a mountainside, halls behind them, and a shaft down through the mines to a lava hollow.
 - **Mountain cities**: a whole city cut into a mountain. A gate and great hall at the foot, storeys of narrow passages and rooms with windows on the cliffs,
   cells and crypts far below, and one spiral stair from the lowest pit to a tower on the peak. They need a tall mountain, so a flat world has none.
@@ -24,7 +24,7 @@ More: [one-of-a-kind sights](docs/one-of-a-kind.jpg), [landmarks](docs/landmarks
 - **Aqueducts** from high ground down to the cities, where the terrain allows one, on as many tiers of arches as the valley needs.
 - **Great pits**: two buried levels to explore, then a lava cavern or a sunken city, 45 to 57 blocks down in all. Three different stairs join them, out of nine kinds:
   open shafts, twin stairs, stepwells, spiral stairs, grand stairs, timbered shafts, plunge pools and others. Each level was something once: tombs, barracks, gardens, mines...
-- **Strip mines**: an open pit up to 170 blocks across, cut in five to nine steps. A railway and ramps wind from the yard to the floor, past ore showing in the walls, scaffolds up the faces, drill rigs, a conveyor, a crane and a great steam shovel. At the bottom is whatever made them stop digging.
+- **Strip mines**: an open pit up to 170 blocks across, cut in five to nine steps. A railway and ramps wind from the yard to the floor, past ore showing in the walls, caves left open where the digging broke into them, scaffolds up the faces, drill rigs, a conveyor, a crane and a great steam shovel. At the bottom is whatever made them stop digging.
 - **Nether cities** that came up through the ground: Nether stone, scorched land all round, and a giant working portal on the plaza.
   Rare: about one world in three has one, and never more than one. Under those held by piglins, rough tunnels run to the nearest gold, which is gone; other ores are left alone.
 - **One-of-a-kind sights**: 60 strange things, no more than one of each in a world: a whale with a village on her back, a crashed starship with its lights still flashing
@@ -175,6 +175,7 @@ so you can spot it, disarm it, or set it off from a distance. With `--no-spawner
 - `python tools/loadcheck.py WORLD` reads the changed land with Minecraft's own code and reports anything it dislikes.
 - `python tools/books.py WORLD` checks that no book repeats and that each great site has one clue book.
 - `python tools/floating.py WORLD [ORIGINAL]` checks that every aqueduct stands on the ground.
+- `python tools/plugged.py WORLD ORIGINAL` checks that the caves a strip mine broke into still stand open.
 - `python tools/rails.py WORLD` follows the railway down every strip mine and reports breaks.
 - `python tools/engine.py WORLD` and `python tools/alive.py WORLD` run a scratch copy in the real game engine, to see what changes and how the villagers fare. They write to the world, so never use one you play.
 - `tools/render.py` draws previews using the game's own textures.
