@@ -24,7 +24,7 @@ More: [one-of-a-kind sights](docs/one-of-a-kind.jpg), [landmarks](docs/landmarks
 - **Aqueducts** from high ground down to the cities, where the terrain allows one, on as many tiers of arches as the valley needs.
 - **Great pits**: two buried levels to explore, then a lava cavern or a sunken city, 45 to 57 blocks down in all. Three different stairs join them, out of nine kinds:
   open shafts, twin stairs, stepwells, spiral stairs, grand stairs, timbered shafts, plunge pools and others. Each level was something once: tombs, barracks, gardens, mines...
-- **Strip mines**: an open pit up to 170 blocks across, cut in five to nine steps. A railway and ramps wind from the yard to the floor, past ore showing in the walls, caves left open where the digging broke into them, scaffolds up the faces, drill rigs, a conveyor, a crane and a great steam shovel. At the bottom is whatever made them stop digging.
+- **Strip mines**: an open pit up to 170 blocks across, cut in five to nine steps. A railway and ramps wind from the yard to the floor, past ore showing in the walls, caves left open where the digging broke into them (flooded ones are bricked up), scaffolds up the faces, drill rigs, a conveyor, a crane and a great steam shovel. At the bottom is whatever made them stop digging.
 - **Nether cities** that came up through the ground: Nether stone, scorched land all round, and a giant working portal on the plaza.
   Rare: about one world in three has one, and never more than one. Under those held by piglins, rough tunnels run to the nearest gold, which is gone; other ores are left alone.
 - **One-of-a-kind sights**: 60 strange things, no more than one of each in a world: a whale with a village on her back, a crashed starship with its lights still flashing
@@ -175,7 +175,7 @@ so you can spot it, disarm it, or set it off from a distance. With `--no-spawner
 - `python tools/loadcheck.py WORLD` reads the changed land with Minecraft's own code and reports anything it dislikes.
 - `python tools/books.py WORLD` checks that no book repeats and that each great site has one clue book.
 - `python tools/floating.py WORLD [ORIGINAL]` checks that every aqueduct stands on the ground.
-- `python tools/plugged.py WORLD ORIGINAL` checks that the caves a strip mine broke into still stand open.
+- `python tools/plugged.py WORLD ORIGINAL` checks that the dry caves a strip mine broke into still stand open, and shows what closes the flooded ones.
 - `python tools/rails.py WORLD` follows the railway down every strip mine and reports breaks.
 - `python tools/engine.py WORLD` and `python tools/alive.py WORLD` run a scratch copy in the real game engine, to see what changes and how the villagers fare. They write to the world, so never use one you play.
 - `tools/render.py` draws previews using the game's own textures.

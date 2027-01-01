@@ -109,7 +109,6 @@ class Mine:
         a = c.arr
         cut = (D <= R) | (F <= g)
         a[cut[:, None, :] & (Y >= F[:, None, :])] = AIR
-        self.drain()
         # The yard is levelled, filled where the land falls away.
         low = np.where(yard, np.where(far == 0, T, T - np.ceil(far * 1.2)), -99).astype(int)
         fill = (Y < low[:, None, :]) & (Y > g[:, None, :])
@@ -128,21 +127,6 @@ class Mine:
             a[i[ok], y[ok], j[ok]] = mat.sample(r, int(ok.sum()))
         self.busy = np.zeros(D.shape, bool)
         self.lay_road()
-
-    def drain(self):
-        """Flooded caves the pit has broken into have run dry, so they stand open like the rest.
-
-        Left full they would be stopped up with stone right at the face. Water below the lowest opening stays, as a pool."""
-        c, a = self.c, self.c.arr
-        Y = np.arange(a.shape[1])[None, :, None] + c.o[1]
-        wet = is_fluid[a] & (Y < self.g[:, None, :] - 1)
-        new = is_air[a] & (a != c.orig)
-        near = np.zeros_like(new)
-        near[1:] |= new[:-1]; near[:-1] |= new[1:]; near[:, :, 1:] |= new[:, :, :-1]; near[:, :, :-1] |= new[:, :, 1:]; near[:, 1:] |= new[:, :-1]
-        s = np.zeros((3, 3, 3), bool); s[:, 1, 1] = s[1, 1, :] = True; s[1, :2, 1] = True      # sideways and up, never down
-        run = ndi.binary_dilation(near & wet, s[:, ::-1], iterations=20, mask=wet)
-        a[run] = AIR
-        self.info["caves drained"] = int(run.sum())
 
     def line(self):
         """The one way down, as neighbouring cells from the back of the yard to the floor."""
@@ -649,6 +633,26 @@ class Mine:
             elif y > self.T - 5 * H: c.set(x, y - 1, z, "moss_block" if r.ch(.4) else "grass_block"); c.set(x, y, z, r.pick(["short_grass", "fern", "moss_carpet"])) if r.ch(.6) else None
 
 
+    def bulkheads(self):
+        """Where the digging broke into a flooded cave they walled it off: masonry in a frame of dressed stone. Dry caves stay open."""
+        c, r, a = self.c, self.r, self.c.arr
+        def beside(m, up=True):
+            n = np.zeros_like(m)
+            n[1:] |= m[:-1]; n[:-1] |= m[1:]; n[:, :, 1:] |= m[:, :, :-1]; n[:, :, :-1] |= m[:, :, 1:]
+            if up: n[:, 1:] |= m[:, :-1]
+            return n
+        dug = is_air[a] & (a != c.orig)
+        wall = is_fluid[a] & (a == c.orig) & beside(dug)
+        lab, n = ndi.label(wall, np.ones((3, 3, 3)))
+        big = np.bincount(lab.ravel(), minlength=n + 1) >= 3                # a mere trickle is stopped with plain stone
+        big[0] = False
+        wall = big[lab]
+        frame = ndi.binary_dilation(wall, np.ones((3, 3, 3))) & ~wall & is_rock[a] & beside(is_air[a], False)
+        brick = Mix("stone_bricks*7 cracked_stone_bricks") if self.kept else Mix("stone_bricks*3 mossy_stone_bricks*2 cracked_stone_bricks*2")
+        a[frame] = B("polished_andesite")
+        a[wall] = brick.sample(r, int(wall.sum()))
+        self.info["bulkheads"] = int(big.sum())
+
     def loose(self):
         """Lumps of hill that the digging cut free of everything else come down."""
         c = self.c
@@ -670,7 +674,7 @@ def build(world, ctx, site):
     m.dig(); m.ore()
     m.yard(); m.fence()
     m.shovel(); m.found(); m.conveyor(); m.crane()
-    m.drifts(); m.sump(); m.rigs(); m.scaffolds(); m.forgotten(); m.loose()
+    m.drifts(); m.sump(); m.rigs(); m.scaffolds(); m.forgotten(); m.loose(); m.bulkheads()
     m.info.update(weather(m.c, ctx, np.where(m.pad, m.T - 1, m.g), m.pad))
     x, z = m.at(0, m.R + 7, 0)
     site.entrance = site.home = (x, m.T, z)
