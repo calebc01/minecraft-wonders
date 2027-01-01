@@ -38,6 +38,8 @@ More: [one-of-a-kind sights](docs/one-of-a-kind.jpg), [landmarks](docs/landmarks
 - **Old roads** to nearly every great site. They climb gently: cut into hillsides behind retaining walls, banked up over dips, carried over gaps and
   water on viaducts, and now and then tunnelled. Near villagers they are kept up; near raiders they are shabby but mostly whole; near ruins the paving is broken,
   spans have fallen and woods have grown over.
+- **Ways in** that carry each road right up to the entrance, whatever lies between: steps with landings, walled ramps, arched bridges, and at some castles and fortresses
+  a timber drawbridge over a ditch.
 - **Forks** where a side road leaves for a hut, a shrine, a lighthouse or something stranger. Most have a signpost with the name, direction and distance of each
   place, as far as the boards and the lettering have lasted.
 - **Mountain roads** that wind up to a castle on a height, or to a lone tower on a peak. Two lit pillars mark where each one begins.
@@ -46,6 +48,8 @@ More: [one-of-a-kind sights](docs/one-of-a-kind.jpg), [landmarks](docs/landmarks
 - **Small ruins**: watchtowers, stone circles, temples, colossi, barrows and lone arches. Now and then, a lighthouse or a giant's skeleton.
 
 Most places that still stand are lived in, by villagers or by raiders. Ruins are truly abandoned. See "Who lives there" below.
+
+![Steps to a mountain city, a bridge to a fortress, and two drawbridges](docs/roads-to-the-gate.jpg)
 
 Chests, named relics, monster spawners and lectern journals are scattered through all of it.
 Some journals point to other sites. Every run is different unless you give it a seed.
@@ -181,6 +185,7 @@ so you can spot it, disarm it, or set it off from a distance. With `--no-spawner
 - `python tools/floating.py WORLD [ORIGINAL]` checks that every aqueduct stands on the ground.
 - `python tools/plugged.py WORLD ORIGINAL` checks that the dry caves a strip mine broke into still stand open, and shows what closes the flooded ones.
 - `python tools/spread.py WORLD...` measures how well the enemies of each place are spread over it.
+- `python tools/arrive.py WORLD...` walks the last stretch of every road and reports any entrance it cannot get to.
 - `python tools/roadmap.py WORLD SEED [SPACING] [map.png]` plans a world without changing it, lists its roads and draws them on a map.
 - `python tools/rails.py WORLD` follows the railway down every strip mine and reports breaks.
 - `python tools/engine.py WORLD` and `python tools/alive.py WORLD` run a scratch copy in the real game engine, to see what changes and how the villagers fare. They write to the world, so never use one you play.

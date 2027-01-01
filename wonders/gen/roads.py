@@ -9,7 +9,7 @@ from ..styles import surface_style, STONE
 from ..voxel import Mix
 from ..world import Canvas
 from .. import lore, nbt
-from . import wayside
+from . import approach, wayside
 
 WILD = Mix("grass_block*5 coarse_dirt*2 podzol moss_block*.8")
 GRADE = .22                                # steepest climb, blocks per block
@@ -160,7 +160,9 @@ def build(world, ctx, road):
     changed += n
     if road["b"] is None: changed += trailhead(world, ctx, st, P[-1], T[-1])
     if isinstance(road["a"].__dict__.get("lane_of"), dict): changed += signpost(world, ctx, st, road, care[0])
-    return changed, dict(length=N, climb=int(np.ptp(L)), bridges=bridges, tunnels=int(tun.max()), shelters=camps, **dressed)
+    n, ways_in = approach.finish(world, ctx, st, road, P, L, gates, care)
+    road["path"] = np.column_stack([P[:, :2], L])                       # as built
+    return changed + n, dict(arrivals=ways_in, length=N, climb=int(np.ptp(L)), bridges=bridges, tunnels=int(tun.max()), shelters=camps, **dressed)
 
 
 def soft(c, x, y, z):
