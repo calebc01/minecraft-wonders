@@ -12,10 +12,10 @@ from .gen import aqueduct as aq_gen, carved, castle, cave, city, eyrie, fortress
 SPACING = 640
 SEPARATION = 11 / 20
 # Lesser finds per 1000 x 1000 blocks. Lighthouses need a coast, so most tries at one come to nothing.
-LESSER = {"small": 3, "hut": 5, "cave": 1.6, "bones": .5, "lighthouse": .5, "monument": 2}
+LESSER = {"small": 3, "hut": 5, "cave": 1.6, "bones": .5, "lighthouse": .25, "monument": 2}
 AROUND = {"city": (4, 7), "carved": (2, 4), "ruins": (2, 4), "castle": (1, 3), "fortress": (0, 1), "hold": (0, 2), "pyramid": (0, 2), "tree": (0, 1)}      # monuments near each
 MARVELS = .95                                 # one-of-a-kind sights per 1000 x 1000 blocks; at least three, and never the same one twice in a world
-EYRIES = .4                                   # mountain towers per 1000 x 1000 blocks, where there are mountains
+EYRIES = .2                                   # mountain towers per 1000 x 1000 blocks, where there are mountains
 # How often each great kind should turn up relative to the others.
 GREAT = {"city": 1.1, "hold": 1, "pit": 1, "castle": 1, "ruins": 1, "fortress": 1, "strip": .8, "carved": 1.2, "pyramid": 1.2, "sky": .55, "tree": .6, "nether": .6}
 INCURSION = .4                                  # chance that a world has a city from the Nether at all; never more than one

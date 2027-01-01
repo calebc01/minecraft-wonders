@@ -38,7 +38,7 @@ def one(job):
         try: f, o = paving(path, land, *box); break
         except WorldError: f = None
     if f is None: return None
-    pts = np.argwhere(f); pts = pts[np.abs(pts[:, 1] + o[1] - y) < 45]
+    pts = np.argwhere(f); lo, hi = min(y, e[1]) - 45, max(y, e[1]) + 45; pts = pts[(pts[:, 1] + o[1] > lo) & (pts[:, 1] + o[1] < hi)]
     at = collections.defaultdict(list)
     for a, b, c in pts: at[int(a), int(c)].append(int(b))
     d = np.array([x - e[0], z - e[2]], float); far = math.hypot(*d) or 1
@@ -58,7 +58,7 @@ def one(job):
     if a >= want: return "joined", a - far
     f, _ = paving(path, land, *box, True)      # roadbed that has grown over counts too
     for a_, b_, c_ in np.argwhere(f):
-        if abs(b_ + o[1] - y) < 45 and int(b_) not in at[int(a_), int(c_)]: at[int(a_), int(c_)].append(int(b_))
+        if lo < b_ + o[1] < hi and int(b_) not in at[int(a_), int(c_)]: at[int(a_), int(c_)].append(int(b_))
     g, near = walk(list(seen), 5, lambda s: 2 if s > 3 else s)
     if g >= want: return "decay", g - far
     b, _ = walk(list(near), 16, lambda s: 2 if s > 5 else s)

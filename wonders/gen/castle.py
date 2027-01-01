@@ -74,7 +74,7 @@ def build(world, ctx, site):
     # Corner towers.
     for vx, vz in V:
         inward = ("west" if vx > x0 else "east") if abs(vx - x0) > abs(vz - z0) else ("north" if vz > z0 else "south")
-        p = round_tower(ctx, st, r.i(5, 7), r.i(4, 6), 5, r.pick(["cone", "cone", "flat"]), r.f(.08, .4), min(40, max(10, P - int(g.min()) + 3)), (inward,), .7)
+        p = round_tower(ctx, st, r.i(5, 7), r.i(3, 5), 5, r.pick(["cone", "cone", "flat"]), r.f(.08, .4), min(40, max(10, P - int(g.min()) + 3)), (inward,), .7)
         c.stamp(p, vx + p.o[0], G, vz + p.o[2], 0, None)
         dig_free(c, vx, vz, p, G)
     # Gatehouse.
@@ -108,7 +108,7 @@ def build(world, ctx, site):
     e = r.pick([15, 17, 19]) if R > 38 else 13
     kx, kz = x0 - fx * int(R * .32), z0 - fz * int(R * .32)
     krot = {0: 0, 1: 1, 2: 2, 3: 3}[rot]
-    keepfl = r.i(6, 9)
+    keepfl = r.wpick({5: 3, 6: 4, 7: 2, 9: .7})
     p = building(ctx, st, e, e, keepfl, 6, r.pick(["flat", "spire", "flat"]), "library", r.f(.05, .25), 4, 10, True, .7, .8)
     crown(p, st, e, keepfl * 6 - 1)
     q = p.rotated(krot)

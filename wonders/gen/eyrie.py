@@ -60,7 +60,7 @@ def build(world, ctx, site):
             c.set(px + w * ex, G + 8, pz + w * ez, st.trim)
             if k == R - 1: c.set(px + w * ex, G + 9, pz + w * ez, "lantern")
     # The tower stands at the back, tall enough to be seen from the foot of the road.
-    q, floors = r.i(5, 6), r.i(7, 10)
+    q, floors = r.i(5, 6), r.wpick({5: 3, 6: 4, 7: 2, 9: .7})
     tx, tz = x0 - fx * 4, z0 - fz * 4
     face = {0: "south", 1: "west", 2: "north", 3: "east"}[site.rot]
     p = round_tower(ctx, st, q, floors, 5, r.pick(["cone", "flat"]), r.f(.05, .3), min(40, max(10, P - int(g[D < R + 6].min()) + 3)), (face,), .55, r.pick(["library", "barracks", "home"]))

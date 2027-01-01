@@ -150,6 +150,7 @@ def lay_city(c, ctx, cx, cz, R, T, st, walls=True, deep=False, ceiling=None, pla
     # Buildings.
     order, taken = r.shuffled(lots), []
     most = max(3, int(len(lots) * .34))
+    great = 99 if deep else r.i(7, 10) if r.ch(.14) else r.wpick({1: 3, 2: 4, 3: 2})       # towers that stand out from afar: few, so that they mean something
     for x0, z0, x1, z1 in order:
         w, d = x1 - x0 + 1, z1 - z0 + 1
         mx, mz = (x0 + x1) // 2, (z0 + z1) // 2
@@ -194,8 +195,11 @@ def lay_city(c, ctx, cx, cz, R, T, st, walls=True, deep=False, ceiling=None, pla
             e = min(W, L, 13); e -= (e + 1) % 2
             fl = min(r.i(5, 8) + int(5 * (1 - dist)), (room - e) // 5)
             if fl < 4: tall = False
+            elif great > 0 and r.ch(1 if deep else .5): great -= 1
+            elif r.ch(.4): fl, e = 4, min(e, 9)                                          # a stub of a tower, just above the rooftops
+            else: tall = False
         if tall:
-            p = building(ctx, s, e, e, fl, 5, r.wpick({"spire": 4, "flat": 3, "dome": 2}), r.pick(["home", "library", "barracks"]), decay * .75, 4, 6, r.ch(.6), .85 if deep else .4, .45)
+            p = building(ctx, s, e, e, fl, 5, r.wpick({"spire": 4, "flat": 3, "dome": 2} if fl > 4 or deep else {"flat": 4, "dome": 1}), r.pick(["home", "library", "barracks"]), decay * .75, 4, 6, r.ch(.6), .85 if deep else .4, .45)
             tower_tops.append((mx, mz, G, fl, e))
             info["towers"] += 1
         else:
@@ -324,7 +328,7 @@ def city_wall(c, ctx, st, cx, cz, R, T, D, X, Z, av, lv):
         x, z = cx + round(math.cos(a) * R), cz + round(math.sin(a) * R)
         g = lv(x, z) + 1
         inward = ("west" if math.cos(a) > 0 else "east") if abs(math.cos(a)) > abs(math.sin(a)) else ("north" if math.sin(a) > 0 else "south")
-        p = round_tower(ctx, st, 5, r.i(3, 5), 5, r.pick(["cone", "flat", "flat"]), r.f(.15, .5), 10, (inward,), .5)
+        p = round_tower(ctx, st, 5, r.i(3, 4), 5, r.pick(["cone", "flat", "flat"]), r.f(.15, .5), 10, (inward,), .5)
         c.stamp(p, x + p.o[0], g, z + p.o[2])
     for ex, ez in ((1, 0), (-1, 0), (0, 1), (0, -1)):
         x, z = cx + ex * R, cz + ez * R

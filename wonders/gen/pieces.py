@@ -301,7 +301,7 @@ def campanile(ctx, st, W, L, clock=False):
     """A bell tower standing alone; with *clock*, four faces near the top."""
     r = ctx.rng
     a = 3 if min(W, L) < 11 or r.ch(.4) else 4
-    H = r.i(20, 32)
+    H = r.i(14, 23) if r.ch(.85) else r.i(24, 32)
     v = new(ctx, a + 1, a + 1, H + 22, 8)
     v.box(-a - 1, -8, -a - 1, a + 1, -1, a + 1, st.wall); v.box(-a + 1, -1, -a + 1, a - 1, -1, a - 1, st.floor)
     v.shell(-a, 0, -a, a, H, a, st.wall); v.box(-a + 1, 0, -a + 1, a - 1, H, a - 1, AIR)
@@ -409,7 +409,7 @@ def mosque(ctx, st, W, L):
 def lone_minaret(ctx, st, W, L):
     v = new(ctx, 3, 3, 60)
     v.box(-3, -6, -3, 3, -1, 3, st.wall); v.box(-3, 0, -3, 3, 2, 3, st.wall)
-    minaret(v, st, 0, 0, ctx.rng.i(18, 30), ctx.rng.pick(DOMES), ctx.rng.pick(TILES))
+    minaret(v, st, 0, 0, ctx.rng.i(14, 22), ctx.rng.pick(DOMES), ctx.rng.pick(TILES))
     v.box(0, 0, 1, 0, 2, 3, AIR); v.box(-1, 0, -1, 1, 2, 1, AIR); climb(v, 0, -1, 0, 2)
     return mend(v, st, ctx.rng.f(.1, .4))
 
@@ -1325,9 +1325,10 @@ def grand_mosque(ctx, st, room):
         v.box(-3, 0, L, 3, 9, L, st.wall); v.box(-3, 9, L, 3, 9, L, tile)
         portal(v, st, L, 2, 4, 1, True, tile)
     portal(v, st, zf, 2, 4, 1, True, tile)
-    hh = H + rr * 2 + r.i(8, 16)
+    hh = H + rr * 2 + (r.i(1, 6) if r.ch(.85) else r.i(8, 16)); pair = (-rn, zf) if not court or r.ch(.5) else (-rn, L)
+    if r.ch(.55): pair = pair[1:]                                        # two are enough for most
     for sx in (-1, 1):
-        for z in ((-rn, zf) if not court or r.ch(.5) else (-rn, L)):
+        for z in pair:
             minaret(v, st, sx * (hw + 2), z, hh, dome, tile)
             v.box(sx * (hw + 2), 0, z + (2 if z < L else -2), sx * (hw + 2), 1, z + (2 if z < L else -2), AIR)
     return mend(v, st, r.f(.15, .35)), hw + 2, L, rn, 0

@@ -263,7 +263,7 @@ def lighthouse(world, ctx, site):
     c.clear_plants(D < 12, g)
     st = r.pick([STONE, WHITE])()
     c.cyl(x, z, 11, min(int(g[D < 11].min()), G) - 3, G - 1, st.wall); c.cyl(x, z, 11, G, G + 40, AIR); c.cyl(x, z, 10, G - 1, G - 1, st.floor)
-    fl = r.i(8, 11)
+    fl = r.wpick({5: 3, 6: 4, 7: 3, 10: .8})
     door = r.pick(["north", "south", "east", "west"])
     p = round_tower(ctx, st, 7, fl, 5, "flat", 0, 10, (door,), .45, r.pick(["library", "home", "barracks"]))
     c.stamp(p, x + p.o[0], G, z + p.o[2])

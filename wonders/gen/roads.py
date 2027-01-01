@@ -37,7 +37,7 @@ def wander(r, n, soft):
 CARE = {"villagers": 1.0, "illagers": .5}                             # how well each keeps a road; ruins keep nothing
 
 
-def levels(world, P, stub, gates):
+def levels(world, P, stub, gates, sites=(None, None)):
     """Final road level at every step: the surveyed one, tied into what was really built at each end.
 
     Also says how many steps to leave out at each end. Near a place the road runs over whatever ground the builders left. Where that
@@ -65,6 +65,12 @@ def levels(world, P, stub, gates):
                 if np.abs(rim - math.floor(L[i] + .02)).max() > 2 or wet[a, int(g[a, b]) + 1 - c.o[1]:, b].any():
                     leave[end] = i + 1; L[:i + 1] = L[i + 1] if i < n - 1 else L[i]
                     break
+            way_in = getattr(sites[end], "entrance", None)
+            if way_in and leave[end]:                              # leave for the gate where the climb is easiest, and not from the bottom of a gorge
+                m = np.arange(leave[end], min(leave[end] + 70, n // 3))
+                if len(m):
+                    cost = np.hypot(Q[m, 0] - way_in[0], Q[m, 1] - way_in[2]) + 2 * np.abs(L[m] - way_in[1] + 1)
+                    if cost[0] - cost.min() > 15: leave[end] = int(m[np.argmin(cost)])
         L = L[::-1] if end else L
     return L, leave
 
@@ -83,7 +89,7 @@ def build(world, ctx, road):
         stub[end] = 0
     st = surface_style(r, biome(int(P[len(P) // 2, 0]), int(P[len(P) // 2, 1]))) if r.ch(.5) else STONE()
     N = len(P)
-    L, leave = levels(world, P, stub, gates)
+    L, leave = levels(world, P, stub, gates, (road["a"], road["b"]))
     real = (np.arange(N) >= leave[0]) & (np.arange(N) < N - leave[1])
     T = np.gradient(P[:, :2], axis=0)
     T /= np.maximum(1e-6, np.hypot(T[:, 0], T[:, 1]))[:, None]

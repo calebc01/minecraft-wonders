@@ -20,7 +20,8 @@ More: [one-of-a-kind sights](docs/one-of-a-kind.jpg), [landmarks](docs/landmarks
 - **Sky cities** on clouds of wool and snow, high overhead. No stair or road leads up: fly, or build. They are held by breezes, evokers and worse. Somewhere up there is a worn elytra.
 - **World trees**: hollow giants you climb from the inside, with walkways along the limbs and a chamber under the roots.
 - **Fallen cities**: only foundations and open cellars left. Many cellars have filled with earth, so dig for the chests.
-- **Lost cities**: walled, with towers, arches, a cathedral or stepped temple, and catacombs under the streets.
+- **Lost cities**: walled, with towers, arches, a cathedral or stepped temple, and catacombs under the streets. Most have only a few great towers; now and then one
+  still has a whole skyline of them.
 - **Aqueducts** from high ground down to the cities, where the terrain allows one, on as many tiers of arches as the valley needs.
 - **Great pits**: two buried levels to explore, then a lava cavern or a sunken city, 45 to 57 blocks down in all. Three different stairs join them, out of nine kinds:
   open shafts, twin stairs, stepwells, spiral stairs, grand stairs, timbered shafts, plunge pools and others. Each level was something once: tombs, barracks, gardens, mines...
@@ -187,6 +188,7 @@ so you can spot it, disarm it, or set it off from a distance. With `--no-spawner
 - `python tools/spread.py WORLD...` measures how well the enemies of each place are spread over it.
 - `python tools/arrive.py WORLD...` walks the last stretch of every road and reports any entrance it cannot get to.
 - `python tools/joined.py WORLD UNBUILT_LAND` follows the paving from each entrance out into open country and reports any gap. Build the world with `WONDERS_UNWORN=1` set and the roads are laid as new, so every gap it finds is a mistake rather than decay.
+- `python tools/skyline.py WORLD UNBUILT_LAND` lists everything that stands 30 blocks or more above the land round it.
 - `python tools/joins.py OUT.jpg HOW_MANY UNBUILT_LAND WORLD...` photographs how roads meet the places they lead to.
 - `python tools/roadmap.py WORLD SEED [SPACING] [map.png]` plans a world without changing it, lists its roads and draws them on a map.
 - `python tools/rails.py WORLD` follows the railway down every strip mine and reports breaks.
