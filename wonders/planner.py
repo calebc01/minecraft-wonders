@@ -15,6 +15,8 @@ SEPARATION = 11 / 20
 LESSER = {"small": 3, "hut": 5, "cave": 1.6, "bones": .5, "lighthouse": .25, "monument": 2}
 AROUND = {"city": (4, 7), "carved": (2, 4), "ruins": (2, 4), "castle": (1, 3), "fortress": (0, 1), "hold": (0, 2), "pyramid": (0, 2), "tree": (0, 1)}      # monuments near each
 MARVELS = .95                                 # one-of-a-kind sights per 1000 x 1000 blocks; at least three, and never the same one twice in a world
+LOST = .18                                    # chance that a castle no star has hit stands in ruins all the same
+AGED = .33                                    # chance that a city no star has hit has simply crumbled with age, and is all but gone
 WATERED = .2                                  # chance that a city has an aqueduct; no world has more than one
 EYRIES = .2                                   # mountain towers per 1000 x 1000 blocks, where there are mountains
 # How often each great kind should turn up relative to the others.
@@ -23,7 +25,7 @@ INCURSION = .4                                  # chance that a world has a city
 SPURS = {"small": .7, "hut": .55, "lighthouse": .8, "marvel": .65, "monument": .45, "bones": .4}      # chance that a side road leads to one within reach of a road
 REACH = 420                                   # how far a side road will go
 WILD = .08                                    # squares left empty on purpose
-STRUCK = {"city": .28, "castle": .25}         # chance that a star has fallen on one
+STRUCK = {"city": .07, "castle": .08}         # chance that a star has fallen on one: seldom, so that a crater is a surprise
 
 
 class Site:
@@ -129,7 +131,8 @@ class Planner:
                     self.powers = getattr(self, "powers", None) or self.rng.shuffled(["piglin", "wither"])
                     return self.add("nether", x, z, bx, R=R, power=self.powers.pop())
                 s = self.add("city", x, z, bx, R=R, aqueduct=None, crater=self.rng.ch(STRUCK["city"]))
-                if self.rng.ch(WATERED) and not any(getattr(q, "aqueduct", None) for q in self.sites): self.aqueduct(s)
+                s.aged = not s.crater and self.rng.ch(AGED)
+                if not s.aged and self.rng.ch(WATERED) and not any(getattr(q, "aqueduct", None) for q in self.sites): self.aqueduct(s)
                 return s
 
     def nether(self): return self.city("nether")
@@ -205,7 +208,7 @@ class Planner:
             k = R // 4
             sides = [h[k:-k, -4:].mean(), h[:4, k:-k].mean(), h[k:-k, :4].mean(), h[-4:, k:-k].mean()]
             mid = np.median(h)
-            return self.add("castle", x, z, bx, R=R, rot=int(np.argmin([abs(q - mid) for q in sides])), crater=self.rng.ch(STRUCK["castle"]))
+            return self.add("castle", x, z, bx, R=R, rot=int(np.argmin([abs(q - mid) for q in sides])), crater=self.rng.ch(STRUCK["castle"]), lost=self.rng.ch(LOST))
 
     def hold(self):
         W, L = hold.WIDE, hold.LONG

@@ -7,7 +7,7 @@ from ..styles import surface_style, STONE, WHITE, TUFF, BRICK, DEEP, BLACK
 from ..voxel import Mix, Vox, arch, helix, noise, overgrow, rubble, ruin
 from ..world import Canvas
 from . import pieces
-from .decay import weather
+from .decay import unhang, weather
 from .scars import crater
 from .parts import (gallery, building, candles, cathedral, column, full, ladder_shaft, lantern, maze, round_tower, stairwell,
                     statue, tree)
@@ -151,8 +151,17 @@ def lay_city(c, ctx, cx, cz, R, T, st, walls=True, deep=False, ceiling=None, pla
     order, taken = r.shuffled(lots), []
     most = max(3, int(len(lots) * .34))
     great = 99 if deep else r.i(7, 10) if r.ch(.14) else r.wpick({1: 3, 2: 4, 3: 2})       # towers that stand out from afar: few, so that they mean something
+    aged, saplings = getattr(ctx.site, "aged", False), []
+    if aged:                                                               # nobody has lived here for an age: most of it is down to the footings
+        from . import foundations
+        info.update(aged=True, foundations=0, cellars=0, filled=0); great = r.i(0, 1)
+        green = STATES[c.get(cx, lv(cx, cz + R + 6), cz + R + 6)][0] == "grass_block"
     for x0, z0, x1, z1 in order:
         w, d = x1 - x0 + 1, z1 - z0 + 1
+        if aged and r.ch(.62):
+            foundations.lot(c, ctx, second if r.ch(.22) else st, (x0, z0, x1, z1), T, info, green, saplings)
+            taken.append((x0, z0, x1, z1)); most += 1
+            continue
         mx, mz = (x0 + x1) // 2, (z0 + z1) // 2
         dist = math.hypot(mx - cx, mz - cz) / R
         s = second if r.ch(.22) else st
@@ -219,7 +228,9 @@ def lay_city(c, ctx, cx, cz, R, T, st, walls=True, deep=False, ceiling=None, pla
                 g = lv(x, z) + 1
                 if c.air(x, g, z) and c.air(x, g + 4, z) and r.ch(.8):
                     c.set(x, g, z, st.trim); c.box(x, g + 1, z, x, g + 3, z, st.fence)
-                    if r.ch(.85 if deep else .45): c.set(x, g + 4, z, "lantern")
+                    if r.ch(.85 if deep else 0 if aged else .45): c.set(x, g + 4, z, "lantern")
+    for x, y, z in saplings:
+        if c.air(x, y, z) and c.air(x, y + 6, z): tree(c, x, y, z, r.pick(["oak", "birch", "dark_oak"]))
     # Sky-bridges between neighbouring towers.
     nb = 0
     for i, (x0, z0, g0, f0, e0) in enumerate(tower_tops):
@@ -459,6 +470,7 @@ def build(world, ctx, site):
             x, z = site.x + int(math.cos(a) * q), site.z + int(math.sin(a) * q)
             if not cr or math.hypot(x - cr[0], z - cr[1]) > rad + 14: break
         out["info"]["crater"] = crater(c, ctx, x, z, G, rad, g)
+    unhang(c, ctx, G)
     regrow(c, ctx, site, T, top, R)
     site.entrance = (site.x, G, site.z)
     site.ground, site.style = G, st

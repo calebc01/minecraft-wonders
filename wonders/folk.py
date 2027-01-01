@@ -521,7 +521,7 @@ def fates(seed, sites, much=1.0):
     """Decide who lives where before anything is built, so that walls and roads can show it. Sets .folk and .wear on every site."""
     r = Rng([seed, 79])
     for s in sites: s.folk, s.wear, s.level = None, WEAR[None], 0
-    can = [s for s in sites if s.kind in WHO and not getattr(s, "crater", False)]
+    can = [s for s in sites if s.kind in WHO and not getattr(s, "crater", False) and not getattr(s, "aged", False) and not getattr(s, "lost", False)]
     for s in sites: s.mystery = False
     # Fates are dealt out evenly rather than rolled for each place, so a world never turns out all one way.
     for group in (("city", "carved"), ("castle", "fortress"), ("strip",), ("sky",), ("tree",), ("hut",), ("cave",), ("eyrie",), ("lighthouse",)):

@@ -112,6 +112,16 @@ WILD = {
              ("Botanical notes. Subject: {name}. Height: yes.", "It was planted over something. You don't plant a thing that size for the shade."),
              ("I asked {name} a question when I was nine. I'm eighty now, and I believe it's about to answer.", "In the year of the great fire everything burned but this. The fire went around. It looked embarrassed.")],
 }
+AGES = [                                                                       # a city that nothing happened to, except time
+    "People ask what disaster it was. There wasn't one. A roof went, and nobody was living under it. Then the next one.",
+    "My grandmother's grandmother was the last baby born here. They rang the bell for her. The bell has since fallen down.",
+    "I've counted the walls that are taller than I am. There were thirty when I was young. This year there are eleven, and I have not grown.",
+    "The river trade moved, then the bakers, then everyone who liked bread. The stones stayed. The stones are in no hurry.",
+    "Nothing burned it. Nobody sacked it. It rained, that's all. It rained for eight hundred years.",
+    "Half the farms round about are built out of this city. You can tell which ones. They have very grand doorsteps.",
+    "An oak is growing in what was the treasury. It is the only thing in the whole place still making money, if you count acorns.",
+    "The last keeper of the gate locked it behind him each night until he died. By then there was no wall on either side of it.",
+]
 STARS = [
     "A star fell on us. It came at noon, brighter than the sun, and where the great houses stood there was a hole with fire in it.",
     "We had prayed for a sign. It was a very large sign. It landed on the temple quarter.",
@@ -291,6 +301,7 @@ class Scribe:
         self.sights = [s for s in sites if s.kind == "marvel"]              # each is hinted at once, in the nearest clue book to spare
         deck = lambda n, c, e=False: Deck(rng, used, n, c, e)
         self.opening, self.fall, self.star = deck("open", OPENINGS, True), deck("fall", FALLS, True), deck("star", STARS, True)
+        self.age = deck("age", AGES, True)
         self.wild = {k: deck("wild-" + k, v, True) for k, v in WILD.items()}
         self.road, self.parting = deck("road", ROADS, True), deck("part", PARTINGS, True)
         self.why = {k: deck("why-" + k, v) for k, v in WHY.items()}
@@ -330,7 +341,7 @@ class Scribe:
         f = dict(name=s.name, full=self.full(s), who=who)
         if folk: first, fell = self.live["open", folk].draw(), self.live["now", folk].draw()
         elif s.kind in WILD: first, fell = self.wild[s.kind].draw()
-        else: first, fell = self.opening.draw(), (self.star if getattr(s, "crater", False) else self.fall).draw()
+        else: first, fell = self.opening.draw(), (self.star if getattr(s, "crater", False) else self.age if getattr(s, "aged", False) else self.fall).draw()
         pages = [first.format(**f) + "\n\n" + fell]
         near = self.near(s, 5)
         if near:

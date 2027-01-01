@@ -5,7 +5,7 @@ from ..blocks import AIR, B, is_air, is_full
 from ..styles import surface_style, STONE, DEEP
 from ..voxel import CW, FACE, Mix, Vox, arch, noise, overgrow, rubble, ruin
 from ..world import Canvas
-from .decay import weather
+from .decay import unhang, weather
 from .scars import crater
 from .parts import building, candles, full, furnish, lantern, gallery, maze, round_tower, stairwell, tree
 
@@ -167,6 +167,7 @@ def build(world, ctx, site):
     if getattr(site, "crater", False):                  # it struck anywhere but the gate
         t = math.atan2(fz, fx) + r.f(.45, 1.55) * math.pi
         info["crater"] = crater(c, ctx, x0 + int(math.cos(t) * R * .72), z0 + int(math.sin(t) * R * .72), G, r.i(14, 19), g)
+    unhang(c, ctx, G)
     site.entrance = (mx + fx * 8, G, mz + fz * 8)
     site.ground, site.home = G, (x0, G, z0)
     return c.commit(), info

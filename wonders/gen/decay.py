@@ -18,6 +18,7 @@ DRY = ("desert", "badlands", "savanna", "beach")
 AGED = {"stone_bricks": ("mossy_stone_bricks", "cracked_stone_bricks"), "cobblestone": ("mossy_cobblestone", "mossy_cobblestone"), "deepslate_bricks": ("cracked_deepslate_bricks",) * 2,
         "deepslate_tiles": ("cracked_deepslate_tiles",) * 2, "polished_blackstone_bricks": ("cracked_polished_blackstone_bricks",) * 2, "nether_bricks": ("cracked_nether_bricks",) * 2}
 _keep = Table(lambda i: STATES[i][0].endswith(("obsidian", "nether_portal", "chest", "_door", "ladder", "lectern", "spawner", "_trapdoor")))
+_loot = Table(lambda i: STATES[i][0].endswith(("chest", "barrel", "lectern", "spawner")))
 _way = Table(lambda i: STATES[i][0].endswith(("_stairs", "ladder")))
 
 
@@ -44,7 +45,7 @@ def weather(c, ctx, base, area):
     info = dict(fallen=0)
 
     # Towers that have come down: cut through at a slant, with most of what stood above spread out along the way they fell.
-    lab, n = ndi.label(tall > 21)
+    lab, n = ndi.label(tall > 21); tl = lab
     sizes = [(int((lab == k).sum()), int(tall[lab == k].max()), k) for k in range(1, n + 1)]
     sizes = [s for s in sizes if s[0] >= 30]
     # The keep or the cathedral stands, and so does the tallest: their treasure is up there.
@@ -90,6 +91,12 @@ def weather(c, ctx, base, area):
     a[made & (H > (up - eat)[:, None, :]) & (eat >= 1)[:, None, :]] = AIR
     n = noise(r, a.shape, 7, 2)
     a[made & (H > 1) & (n > .74 - .3 * min(1, power))] = AIR
+
+    if getattr(ctx.site, "aged", False):                # long gone: little stands above a storey or two, and the greatest of them not much better
+        n = 4 + np.clip((noise(r, base.shape, 12, 2) + .28) * 22, -2, 40)
+        best = np.isin(tl, list(grandest)) if len(grandest) else np.zeros(base.shape, bool)
+        n = np.where(ndi.binary_dilation(best, iterations=3), n * 1.3 + 9, n)
+        a[made & (H > n[:, None, :])] = AIR
 
     # Never the ground under a chest, a door or a flight of stairs that still stands low down.
     hold = _keep[before] & (H <= 14) & (before != o)
@@ -168,3 +175,18 @@ def weather(c, ctx, base, area):
     for k in [k for k in c.be if c.get(*k) == AIR]: del c.be[k]
     return info
 
+
+def unhang(c, ctx, G):
+    """The last look round a ruin: masonry that touches nothing any more, not even through leaves, does not stay up in the air."""
+    if ctx.rng.wear < .8: return 0
+    o = c.orig if hasattr(c, "orig") else c.was
+    y0 = max(0, G - 12 - c.o[1]); a, o = c.arr[:, y0:], o[:, y0:]
+    solid = ~is_air[a] & ~is_fluid[a] & ~is_leaf[a] & ~is_plant[a]
+    lab, n = ndi.label(solid)
+    stays = np.zeros(n + 1, bool); stays[0] = True
+    for edge in (lab[:, 0], lab[0], lab[-1], lab[:, :, 0], lab[:, :, -1]): stays[np.unique(edge)] = True      # the ground, or something that runs on out of sight
+    stays[np.unique(lab[(a == o) & solid])] = True                                                       # part of the land
+    stays[np.unique(lab[_loot[a] & solid])] = True
+    gone = ~stays[lab]
+    a[gone] = AIR
+    return int(gone.sum())

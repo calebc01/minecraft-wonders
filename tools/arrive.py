@@ -35,7 +35,7 @@ def end(a):
                     if p[a, b, d] and p[a, b + 1, d] and not p[a, b - 1, d]:
                         f = flood(p, climb[A], tallb[A], a, b, d)
                         u, v, t = i - o[0], g - o[1], j - o[2]
-                        n = {"hold": 19, "pit": 19, "small": 7, "city": 8}.get(s["kind"], 3)      # a stairwell is a hole with a pavement round it, and a city's middle is a fountain
+                        n = {"hold": 19, "pit": 19, "small": 7, "city": 8, "nether": 8}.get(s["kind"], 3)      # a stairwell is a hole with a pavement round it, and a city's middle is a fountain or a statue
                         if f[max(0, u - n):u + n + 1, max(0, v - 3):v + 4, max(0, t - n):t + n + 1].any(): return *out, True
     return *out, False
 

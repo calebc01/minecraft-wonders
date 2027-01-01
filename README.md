@@ -35,7 +35,9 @@ More: [one-of-a-kind sights](docs/one-of-a-kind.jpg), [landmarks](docs/landmarks
   cities, on their outskirts, and now and then alone in the wild. Each city leans toward one or two traditions, which also decide whether a cathedral, grand mosque,
   pantheon or great temple stands on its plaza. Arches, wayside shrines, statues and graves line the roads. All of it decays like its neighbors.
 - **Castles** on high ground, with a keep and a dungeon.
-- **Fallen stars**: about one city or castle in four has been struck, leaving a crater with something worth digging out at the bottom.
+- **Cities worn away by time**: about one walled city in three. Most of it is down to footings and open cellars, with stretches of wall, a few broken
+  buildings and the shell of the cathedral still standing. Nobody ever lives there. The catacombs underneath are whole.
+- **Fallen stars**: now and then a city or castle has been struck, about one in thirteen, leaving a crater with something worth digging out at the bottom.
 - **Old roads** to nearly every great site. They climb gently: cut into hillsides behind retaining walls, banked up over dips, carried over gaps and
   water on viaducts, and now and then tunnelled. Near villagers they are kept up; near raiders they are shabby but mostly whole; near ruins the paving is broken,
   spans have fallen and woods have grown over.
@@ -121,7 +123,7 @@ Huts and small ruins are scattered thinly in between. Use `--spacing 1000` for r
 
 ![The same castle and city held by villagers, by raiders, and by nobody](docs/villagers-raiders-ruins.jpg)
 
-How a place looks tells you who has it. Villagers keep it whole. Where raiders live, roofs have holes, walls are chipped and a tower may have fallen. Struck cities and castles
+How a place looks tells you who has it. Villagers keep it whole. Where raiders live, roofs have holes, walls are chipped and a tower may have fallen. Ruined cities and castles
 are real ruins: broken walls, open roofs, fallen towers with their rubble where it landed, and moss, vines and trees growing through.
 
 Raiders hold the whole of a place. The captain keeps a small bodyguard in the middle, and the rest stand watch in ones, twos and threes through the streets, halls and towers.
