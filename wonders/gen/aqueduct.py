@@ -68,7 +68,8 @@ def build(world, ctx, site, st=None):
                 natural = lambda a: is_air[a]
                 # Headroom where the channel cuts through a hill.
                 if gy[o + 2] >= D: put(D + 1, D + 3, AIR) if abs(o) < 2 else put(D + 2, D + 2, st.wall) if gy[o + 2] > D + 2 else None
-                if gy[o + 2] > D + 3 and abs(o) < 2: put(D + 4, D + 4, st.wall)
+                if D + 3 < gy[o + 2] <= D + 8: put(D + 4 if abs(o) < 2 else D + 3, gy[o + 2], AIR)      # an open cutting, rather than a strip of turf left in the air
+                elif gy[o + 2] > D + 8 and abs(o) < 2: put(D + 4, D + 4, st.wall)
                 rr = 3.5
                 rise = int(math.sqrt(max(0, rr * rr - u * u)))
                 for tier in range(max(0, D - 2 - foot) // 15 + 1):      # stacked arcades, as many as it takes to reach the ground

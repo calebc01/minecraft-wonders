@@ -192,7 +192,7 @@ def main(argv=None):
             while os.path.exists(dst):
                 dst = os.path.join(os.path.dirname(src), f"{name} {k}"); k += 1
             print(f"Copying to a new world: {os.path.basename(dst)}")
-            shutil.copytree(src, dst, ignore=shutil.ignore_patterns("session.lock"))
+            shutil.copytree(src, dst, ignore=shutil.ignore_patterns("session.lock", "DistantHorizons.sqlite*"))
             rename_level(dst, os.path.basename(dst))
         try:
             if a.size: land.grow(dst, a.size)
