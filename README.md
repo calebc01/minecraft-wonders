@@ -22,7 +22,7 @@ More: [one-of-a-kind sights](docs/one-of-a-kind.jpg), [landmarks](docs/landmarks
 - **Fallen cities**: only foundations and open cellars left. Many cellars have filled with earth, so dig for the chests.
 - **Lost cities**: walled, with towers, arches, a cathedral or stepped temple, and catacombs under the streets. Most have only a few great towers; now and then one
   still has a whole skyline of them.
-- **Aqueducts** from high ground down to the cities, where the terrain allows one, on as many tiers of arches as the valley needs.
+- **Aqueducts** from high ground down to a city. They are rare: each city has at most a one-in-five chance, and no world has more than one. They stand on as many tiers of arches as the valley needs.
 - **Great pits**: two buried levels to explore, then a lava cavern or a sunken city, 45 to 57 blocks down in all. Three different stairs join them, out of nine kinds:
   open shafts, twin stairs, stepwells, spiral stairs, grand stairs, timbered shafts, plunge pools and others. Each level was something once: tombs, barracks, gardens, mines...
 - **Strip mines**: an open pit up to 170 blocks across, cut in five to nine steps. A railway and ramps wind from the yard to the floor, past ore showing in the walls, caves left open where the digging broke into them (flooded ones are bricked up), scaffolds up the faces, drill rigs, a conveyor, a crane and a great steam shovel. At the bottom is whatever made them stop digging.

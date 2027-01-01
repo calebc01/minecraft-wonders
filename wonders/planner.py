@@ -15,6 +15,7 @@ SEPARATION = 11 / 20
 LESSER = {"small": 3, "hut": 5, "cave": 1.6, "bones": .5, "lighthouse": .25, "monument": 2}
 AROUND = {"city": (4, 7), "carved": (2, 4), "ruins": (2, 4), "castle": (1, 3), "fortress": (0, 1), "hold": (0, 2), "pyramid": (0, 2), "tree": (0, 1)}      # monuments near each
 MARVELS = .95                                 # one-of-a-kind sights per 1000 x 1000 blocks; at least three, and never the same one twice in a world
+WATERED = .2                                  # chance that a city has an aqueduct; no world has more than one
 EYRIES = .2                                   # mountain towers per 1000 x 1000 blocks, where there are mountains
 # How often each great kind should turn up relative to the others.
 GREAT = {"city": 1.1, "hold": 1, "pit": 1, "castle": 1, "ruins": 1, "fortress": 1, "strip": .8, "carved": 1.2, "pyramid": 1.2, "sky": .55, "tree": .6, "nether": .6}
@@ -128,7 +129,7 @@ class Planner:
                     self.powers = getattr(self, "powers", None) or self.rng.shuffled(["piglin", "wither"])
                     return self.add("nether", x, z, bx, R=R, power=self.powers.pop())
                 s = self.add("city", x, z, bx, R=R, aqueduct=None, crater=self.rng.ch(STRUCK["city"]))
-                self.aqueduct(s)
+                if self.rng.ch(WATERED) and not any(getattr(q, "aqueduct", None) for q in self.sites): self.aqueduct(s)
                 return s
 
     def nether(self): return self.city("nether")
