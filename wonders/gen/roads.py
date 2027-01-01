@@ -1,5 +1,6 @@
 """Old roads between great places: gently graded, cut into hillsides, carried over gaps, and long out of repair."""
 import math
+import textwrap
 import numpy as np
 from scipy import ndimage as ndi
 from scipy.spatial import cKDTree
@@ -7,12 +8,14 @@ from ..blocks import AIR, STATES, is_air, is_fluid, is_ground
 from ..styles import surface_style, STONE
 from ..voxel import Mix
 from ..world import Canvas
+from .. import lore, nbt
 from . import wayside
 
 WILD = Mix("grass_block*5 coarse_dirt*2 podzol moss_block*.8")
 GRADE = .22                                # steepest climb, blocks per block
 HALF, EDGE = 2.45, 3.45                    # half width of the paving, and of the road with its walls
 SPAN = 11
+SIGNS = {f"{w}_wall_sign" for w in "oak spruce birch jungle acacia dark_oak mangrove cherry pale_oak".split()}
 WOODS = ("forest", "jungle", "taiga", "grove", "swamp", "cherry", "pale")
 
 
@@ -83,8 +86,11 @@ def build(world, ctx, road):
     lost = ndi.gaussian_filter1d(lost + np.repeat(woods, 8)[:N] * .33, 6)      # 1 and above: nature has it back
     bite = [wander(r, N, 5) for _ in range(2)]                     # where the walls on each side have given way
     # Whoever lives at an end keeps up the road near it. Villagers mend everything; illagers do the least they can.
-    keep = [CARE.get("villagers" if getattr(s, "mystery", False) else getattr(s, "folk", None), 0) for s in (road["a"], road["b"] or road["a"])]
+    keep = [upkeep(s) for s in (road["a"], road["b"] or road["a"])]
     care = np.interp(np.linspace(0, 1, N), [0, .3, .7, 1], [keep[0], keep[0], keep[1], keep[1]])
+    road["care"] = care, P[:, :2]
+    forks = np.array([(f["x"], f["z"]) for f in road.get("forks", [])]).reshape(-1, 2)
+    fork = np.full(N, 1e9) if not len(forks) else np.hypot(P[:, None, 0] - forks[:, 0], P[:, None, 1] - forks[:, 1]).min(1)      # blocks to the nearest parting of the ways
     lost, bite = lost * (1 - .9 * care), [b * (1 - .5 * care) for b in bite]
     fallen, bridges = {}, []
     for k in range(1, lab.max() + 1):
@@ -138,9 +144,9 @@ def build(world, ctx, road):
             elif lab[i] and G < y - 1:
                 if o < EDGE: deck(c, ctx, st, x, z, o, s, y, i - first[lab[i]], int(size[lab[i]]), fallen, lab[i], G, half, care[i])
             elif o < HALF: pave(c, r, st, x, z, o, y, lost[i], G, half, care[i])
-            else: verge(c, r, st, x, z, o, y, i, G, depth[i, s], bite[s > 0][i], stats)
+            else: verge(c, r, st, x, z, o, y, i, G, depth[i, s], bite[s > 0][i], stats, fork[i] < 8)
         for i in range(s0, s1):
-            if lab[i] or tun[i] or not inner[i]: continue
+            if lab[i] or tun[i] or not inner[i] or fork[i] < 14: continue
             side = 1 if (i // 34) % 2 else -1
             x, z = int(round(P[i, 0] - T[i, 1] * 5 * side)), int(round(P[i, 1] + T[i, 0] * 5 * side))
             if not c.inside(x + 3, 0, z + 3) or not c.inside(x - 3, 0, z - 3) or not own[x - ox, z - oz]: continue
@@ -150,9 +156,10 @@ def build(world, ctx, road):
             elif i % 230 == 120: camps += camp(c, ctx, st, x, y, z, g, care[i] > .6)
             elif lost[i] > .8 and r.ch(.05): thicket(c, r, int(P[i, 0]), int(P[i, 1]), int(L[i]) + 1, g, biome(x, z))
         changed += c.commit()
-    n, dressed = wayside.line(world, ctx, st, road, P, T, L, inner & (lab == 0) & (tun == 0), care, way)
+    n, dressed = wayside.line(world, ctx, st, road, P, T, L, inner & (lab == 0) & (tun == 0) & (fork > 12), care, way)
     changed += n
     if road["b"] is None: changed += trailhead(world, ctx, st, P[-1], T[-1])
+    if isinstance(road["a"].__dict__.get("lane_of"), dict): changed += signpost(world, ctx, st, road, care[0])
     return changed, dict(length=N, climb=int(np.ptp(L)), bridges=bridges, tunnels=int(tun.max()), shelters=camps, **dressed)
 
 
@@ -189,10 +196,15 @@ def pave(c, r, st, x, z, o, y, lost, g, half, care):
             c.set(x, y + 1, z, r.wpick({"short_grass": 6, "fern": 3, "azure_bluet": .5, "oxeye_daisy": .5}))
 
 
-def verge(c, r, st, x, z, o, y, i, g, drop, bite, stats):
+def verge(c, r, st, x, z, o, y, i, g, drop, bite, stats, fork=False):
     """Beside the paving: retaining walls above and below, or an earth bank where the lift is small."""
-    ruined = bite > .74
+    ruined = bite > .74 or fork
     if o < EDGE:
+        if fork and y < g < y + 6:                                   # another road leaves here: no wall, just the bank trodden down
+            for k in range(y + 1, g + 1):
+                if soft(c, x, k, z): c.set(x, k, z, AIR)
+            if soft(c, x, y, z): c.set(x, y, z, turf(c, x, g, z))
+            return
         if g >= y + 3:                                               # cut into the hill, and held back
             stats["cut"] += 1
             top = min(g, y + 14)
@@ -262,6 +274,65 @@ def deck(c, ctx, st, x, z, o, s, y, q, n, fallen, k, bed, half, care):
 def full_stair(st):
     from .parts import full
     return full(st.stair)
+
+
+def upkeep(s):
+    """How well the road is kept at one end: as well as whoever lives there keeps it, or as well as the road it leaves."""
+    if s.kind == "fork":
+        care, P = s.lane_of["care"]
+        return float(care[np.argmin(np.hypot(P[:, 0] - s.x, P[:, 1] - s.z))])
+    s = getattr(s, "leads", s)
+    return CARE.get("villagers" if getattr(s, "mystery", False) else getattr(s, "folk", None), 0)
+
+
+NO_NAME = ["Not this way", "Turn back", "Nobody believes me", "Go and see", "It is still there", "You will not like it", "Bring a friend", "I only went once", "Worth the walk",
+           "Do not tell them", "We don't know either", "Look twice", "Keep your hat on", "Mother said no", "It was not here before", "Ask no one"]
+
+
+def signpost(world, ctx, st, lane, care):
+    """A post where two roads part, with a board for each place they go, as far as the boards have lasted."""
+    r, q, to = ctx.rng, lane["a"].lane_of, lane["b"]
+    f = next(f for f in q["forks"] if f["to"] is to)
+    (tx, tz), side = f["t"], f["side"]
+    try: c = Canvas(world, r, int(f["x"]) - 17, int(f["z"]) - 17, int(f["x"]) + 17, int(f["z"]) + 17)
+    except Exception: return 0
+    g = c.ground()
+    for along, off in ((6, 6), (-6, 6), (0, -6), (7, 7), (-7, 7), (4, -6), (-4, -6), (8, 6), (-8, 6), (6, 8), (-6, 8), (8, -6), (-8, -6), (0, -8), (5, -8), (-5, -8), (9, 9), (-9, 9)):       # in the corner of the fork, or across from it
+        x, z = round(f["x"] + tx * along - tz * off * side), round(f["z"] + tz * along + tx * off * side)
+        y = int(g[x - c.o[0], z - c.o[2]]) + 1
+        if c.air(x, y - 1, z) or is_fluid[c.get(x, y - 1, z)] or not all(c.air(x + a, y + k, z + b) or soft(c, x + a, y + k, z + b) and not c.air(x + a, y - 1, z + b) for k in range(1, 4) for a in (-1, 0, 1) for b in (-1, 0, 1)): continue
+        break
+    else: return 0
+    for a in (-1, 0, 1):
+        for b in (-1, 0, 1):
+            for k in range(5):
+                if not c.air(x + a, y + k, z + b) and (k or not a and not b): c.set(x + a, y + k, z + b, AIR)
+    wood = st.wood if f"{st.wood}_wall_sign" in SIGNS else "oak"
+    places = [(s, s) for s in (getattr(to, "leads", to), q["a"], q["b"]) if s is not None and s.kind != "fork"]
+    c.box(x, y - 2, z, x, y, z, st.wall)
+    c.box(x, y + 1, z, x, y + 3, z, f"stripped_{wood}_log")
+    c.set(x, y + 4, z, "lantern" if r.ch(.25 + .75 * care) else f"{wood}_slab[type=bottom]")
+    faces = sorted(((1, 0, "east"), (-1, 0, "west"), (0, 1, "south"), (0, -1, "north")), key=lambda d: (x + d[0] - f["x"]) ** 2 + (z + d[1] - f["z"]) ** 2)
+    n = 0
+    for k, (s, _) in enumerate(places[:3]):
+        if k and r.ch(.35 * (1 - care)): continue                     # this board has dropped off
+        dx, dz, way = faces[0]
+        here = Spot(x, z)
+        name = r.pick(NO_NAME) if s.kind == "marvel" else s.name[:1].upper() + s.name[1:]
+        far = int(round(math.hypot(s.x - x, s.z - z), -1))
+        rows = (textwrap.wrap(name, 15)[:3] + [lore.bearing(here, s), f"{far} paces"])[:4]
+        rub = .16 * (1 - care)
+        rows = ["".join("." if ch.isalpha() and r.ch(rub) else ch for ch in t) for t in rows]
+        rows = [""] * (len(rows) < 4 and len(rows) < 3) + rows
+        rows += [""] * (4 - len(rows))
+        rows = nbt.lst(nbt.COMPOUND, [ctx.text(t)[1] for t in rows]) if ctx.dv >= 4325 else nbt.lst(nbt.STRING, [ctx.text(t)[1] for t in rows])
+        c.set(x + dx, y + 3 - k, z + dz, f"{wood}_wall_sign[facing={way}]", dict(front_text=nbt.c(messages=rows, color=nbt.s("black"), has_glowing_text=nbt.b(False)), is_waxed=nbt.b(True)))
+        n += 1
+    return c.commit()
+
+
+class Spot:
+    def __init__(self, x, z): self.x, self.z = x, z
 
 
 def trailhead(world, ctx, st, p, t):

@@ -35,9 +35,11 @@ More: [one-of-a-kind sights](docs/one-of-a-kind.jpg), [landmarks](docs/landmarks
   pantheon or great temple stands on its plaza. Arches, wayside shrines, statues and graves line the roads. All of it decays like its neighbors.
 - **Castles** on high ground, with a keep and a dungeon.
 - **Fallen stars**: about one city or castle in four has been struck, leaving a crater with something worth digging out at the bottom.
-- **Old roads** between some of the great sites. They climb gently: cut into hillsides behind retaining walls, banked up over dips, carried over gaps and
+- **Old roads** to nearly every great site. They climb gently: cut into hillsides behind retaining walls, banked up over dips, carried over gaps and
   water on viaducts, and now and then tunnelled. Near villagers they are kept up; near raiders they are shabby but mostly whole; near ruins the paving is broken,
   spans have fallen and woods have grown over.
+- **Forks** where a side road leaves for a hut, a shrine, a lighthouse or something stranger. Most have a signpost with the name, direction and distance of each
+  place, as far as the boards and the lettering have lasted.
 - **Mountain roads** that wind up to a castle on a height, or to a lone tower on a peak. Two lit pillars mark where each one begins.
 - **Hermit huts**: a garden, a fire and a chest of food with worn-out gear. The most common find.
 - **Cave dwellings** cut by hand into steep mountainsides, from one snug room to a warren on several levels. Hermits, monks, smugglers, miners and others lived in them.
@@ -176,6 +178,7 @@ so you can spot it, disarm it, or set it off from a distance. With `--no-spawner
 - `python tools/books.py WORLD` checks that no book repeats and that each great site has one clue book.
 - `python tools/floating.py WORLD [ORIGINAL]` checks that every aqueduct stands on the ground.
 - `python tools/plugged.py WORLD ORIGINAL` checks that the dry caves a strip mine broke into still stand open, and shows what closes the flooded ones.
+- `python tools/roadmap.py WORLD SEED [SPACING] [map.png]` plans a world without changing it, lists its roads and draws them on a map.
 - `python tools/rails.py WORLD` follows the railway down every strip mine and reports breaks.
 - `python tools/engine.py WORLD` and `python tools/alive.py WORLD` run a scratch copy in the real game engine, to see what changes and how the villagers fare. They write to the world, so never use one you play.
 - `tools/render.py` draws previews using the game's own textures.

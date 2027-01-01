@@ -29,7 +29,7 @@ class Tex:
         if name.endswith("hyphae"): n = n.replace("hyphae", "stem")
         n = {"water": "water_still", "lava": "lava_still", "magma_block": "magma", "snow": "snow", "cut_copper": "cut_copper"}.get(n, n)
         c = []
-        base = re.sub(r"_(stairs|slab|wall|fence|fence_gate|carpet|pane|button)$", "", n)
+        base = re.sub(r"_(stairs|slab|wall_sign|wall|fence|fence_gate|carpet|pane|button)$", "", n)
         for b in (n, base, base + "s", base + "_planks", base + "_block", base.replace("smooth_", "") , base.replace("_block", ""), base + "_wool",
                   n.replace("_wood", "_log")):
             if b.startswith("smooth_") and b[7:] in ("sandstone", "quartz", "red_sandstone"): b2 = b[7:]; c += [("quartz_block_bottom" if "quartz" in b else b2 + "_top")]
@@ -71,6 +71,7 @@ def boxes(i):
         if p.get("west") not in (None, "none", "false"): o.append((0, 0, .5 - t, .5, .9, .5 + t))
         if p.get("east") not in (None, "none", "false"): o.append((.5, 0, .5 - t, 1, .9, .5 + t))
         return o
+    if n.endswith("_wall_sign"): return [{"north": (0, .28, .88, 1, .78, 1), "south": (0, .28, 0, 1, .78, .12), "west": (.88, .28, 0, 1, .78, 1), "east": (0, .28, 0, .12, .78, 1)}[p["facing"]]]
     if n.endswith("carpet") or n in ("rail", "snow", "leaf_litter"): return [(0, 0, 0, 1, .07, 1)]
     if n in ("iron_chain", "chain", "lightning_rod", "pointed_dripstone") or "torch" in n: return [(.42, 0, .42, .58, 1, .58)]
     if n.endswith("lantern") and n != "sea_lantern": return [(.3, .1, .3, .7, .6, .7)]

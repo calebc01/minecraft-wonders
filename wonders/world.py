@@ -335,6 +335,8 @@ def be_id(name):
         return "banner"
     if name.endswith("_bed"):
         return "bed"
+    if name.endswith("_sign"):
+        return "sign"
     return BE_ID.get(name)
 
 

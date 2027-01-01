@@ -2,6 +2,7 @@
 import math
 import numpy as np
 from scipy import ndimage as ndi
+from scipy.spatial import cKDTree
 from . import lore, marvels
 from .world import YMIN, WorldError
 from .gen import aqueduct as aq_gen, carved, castle, cave, city, eyrie, fortress, foundations, giants, hermit, hold, nether, pieces, pit, pyramid, roads, sky, small, stairs, strip, survey
@@ -18,6 +19,8 @@ EYRIES = .4                                   # mountain towers per 1000 x 1000 
 # How often each great kind should turn up relative to the others.
 GREAT = {"city": 1.1, "hold": 1, "pit": 1, "castle": 1, "ruins": 1, "fortress": 1, "strip": .8, "carved": 1.2, "pyramid": 1.2, "sky": .55, "tree": .6, "nether": .6}
 INCURSION = .4                                  # chance that a world has a city from the Nether at all; never more than one
+SPURS = {"small": .7, "hut": .55, "lighthouse": .8, "marvel": .65, "monument": .45, "bones": .4}      # chance that a side road leads to one within reach of a road
+REACH = 420                                   # how far a side road will go
 WILD = .08                                    # squares left empty on purpose
 STRUCK = {"city": .28, "castle": .25}         # chance that a star has fallen on one
 
@@ -652,8 +655,16 @@ class Planner:
         good = lambda q: sv.inside(sv.cell(q)) and not sv.shut[sv.cell(q)]
         ground = lambda q: float(w.h4[np.clip((int(q[0]) >> 2) - w.c0[0] * 4, 0, n4[0] - 1), np.clip((int(q[1]) >> 2) - w.c0[1] * 4, 0, n4[1] - 1)])
         out = self.eyries(sv, natural, towers)
+        self.net = sv, ground, good, out, {}
         if not pairs_too: return out
         great = [s for s in self.sites if s.major]
+
+        def clear(p, d):
+            """The first open, dry spot straight out from a gate, or a little to one side of that."""
+            for k in (0, 6, 12, 18, 24):
+                for t in (0, 8, -8):
+                    c = (p[0] + d[0] * k - d[1] * t, p[1] + d[1] * k + d[0] * t)
+                    if good(c) and not sv.wet[sv.cell(c)] and abs(ground(c) - ground(p)) < 3 + k * .4: return c
         # Each end: outer point, level, heading outwards, and the fixed points from the site to it.
         ends = {}
         for s in great:
@@ -662,8 +673,10 @@ class Planner:
                 self._doorstep(sv, s, natural)
                 ends[s] = [(p, y, way, [(*p, y)])]
             else:
-                ends[s] = [(p, ground(p), survey.heading(p[0] - q[0], p[1] - q[1]), [(*q, ground(q)), (*p, ground(p))]) for p, q in self.gates(s) if good(p)]
-        room = {s: min(2, len(ends[s])) for s in great}
+                ends[s] = [(p, ground(p), survey.heading(*d), [(*q, ground(q)), (*p, ground(p))]) for g, q in self.gates(s)
+                           for d in [(np.sign(round(g[0] - q[0])), np.sign(round(g[1] - q[1])))] for p in [clear(g, d)] if p]
+        room = {s: min(3, len(ends[s])) for s in great}
+        self.net = sv, ground, good, out, ends
 
         def join(a, b):
             e, f = min(((e, f) for e in ends[a] for f in ends[b]), key=lambda t: math.dist(t[0][0], t[1][0]))
@@ -673,10 +686,12 @@ class Planner:
             wet = np.array([sv.wet[sv.cell(q)] for q in path[:, :2]])
             lab, n = ndi.label(wet)
             if wet.mean() > .4 or (n and np.bincount(lab)[1:].max() * survey.CELL > 180): return False      # nobody bridged a sea
+            lane = self._lane(a, b, path, e[3], f[3][::-1])
+            if self._runs_into(lane["path"], out): return False
             for s, t in ((a, e), (b, f)):
                 room[s] -= 1; ends[s].remove(t)
                 if s.kind == "castle": s.lane = True
-            out.append(self._lane(a, b, path, e[3], f[3][::-1]))
+            out.append(lane)
             sv.close(path)
             return True
         near = lambda a: sorted((b for b in great if b is not a and room[b] > 0), key=lambda b: math.hypot(a.x - b.x, a.z - b.z))
@@ -694,9 +709,122 @@ class Planner:
         pairs = sorted((math.hypot(a.x - b.x, a.z - b.z), i, j) for i, a in enumerate(great) for j, b in enumerate(great) if i < j)
         for d, i, j in pairs:
             a, b = great[i], great[j]
-            if d > spacing * 1.7 or room[a] < 1 or room[b] < 1 or not self.rng.ch(.5): continue
+            if d > spacing * 1.7 or room[a] < 1 or room[b] < 1 or not self.rng.ch(.85): continue
             join(a, b)
+        for s in great:                                                # whoever is still cut off is reached from the nearest road
+            if ends[s] and not any(s in (q["a"], q["b"]) for q in out): self._fork(s, ends[s], spacing * 1.1)
+        for q in [q for q in out if q["b"] is None]: self._onward(q)
         return out
+
+    @staticmethod
+    def _runs_into(P, out, skip=(0, 0), near=11):
+        """Would this way cross or crowd a road that is already there?"""
+        if not out: return False
+        d, _ = cKDTree(np.vstack([q["path"][:, :2] for q in out])).query(P[skip[0]:len(P) - skip[1], :2])
+        return len(d) == 0 or d.min() < near
+
+    def _junctions(self, q):
+        """Places along a road where another could leave it: level with the ground, dry, and not close to an end or another fork."""
+        sv, P = self.net[0], q["path"]
+        if "flat" not in q:
+            c = [sv.cell(p) for p in P[:, :2]]
+            good = np.array([sv.inside(t) and not sv.wet[t] and sv.steep[t] < .22 and abs(sv.h[t] - y) < 2.5 for t, y in zip(c, P[:, 2])])
+            good = ndi.minimum_filter1d(good.astype(np.uint8), 31, mode="constant")
+            good[:q["stub"][0] + 50] = 0; good[max(0, len(P) - q["stub"][1] - 50):] = 0
+            q["flat"] = good.astype(bool)
+        at = np.nonzero(q["flat"])[0][::6]
+        for f in q.get("forks", []): at = at[np.abs(at - f["i"]) > 110]
+        return at
+
+    def _fork(self, s, ends, reach):
+        """Bring a side road to *s* from the nearest road that has somewhere to leave it. *ends* as in roads()."""
+        sv, ground, good, out, _ = self.net
+        try_ = sorted((float(d), k, int(i)) for k, q in enumerate(out) if q["a"] is not s and q["b"] is not s
+                      for i in self._junctions(q) for d in [math.hypot(q["path"][i, 0] - s.x, q["path"][i, 1] - s.z)] if 60 < d < reach)
+        seen = []
+        for d, k, i in try_:
+            q = out[k]; P = q["path"]
+            if any(k == a and abs(i - b) < 60 for a, b in seen): continue
+            if len(seen) == 4: break
+            seen.append((k, i))
+            t = P[i + 4, :2] - P[i - 4, :2]
+            t /= np.hypot(*t)
+            side = 1 if (s.x - P[i, 0]) * -t[1] + (s.z - P[i, 1]) * t[0] > 0 else -1
+            nx, nz = -t[1] * side, t[0] * side
+            p = (P[i, 0] + nx * 14, P[i, 1] + nz * 14)
+            if not sv.inside(sv.cell(p)) or sv.wet[sv.cell(p)] or abs(ground(p) - P[i, 2]) > 3: continue
+            e = min(ends, key=lambda e: math.dist(e[0], p))
+            if math.dist(e[0], p) < 30: continue
+            path = sv.link(p, ground(p), survey.heading(nx, nz), e[0], e[1], e[2], 1.5)
+            if path is None or len(path) < 3: continue
+            wet = np.array([sv.wet[sv.cell(c)] for c in path[:, :2]])
+            if wet.mean() > .3: continue
+            a = Site("fork", P[i, 0], P[i, 1], None, name="a fork in the road", major=False, lane_of=q)
+            lane = self._lane(a, s, path, [(P[i, 0], P[i, 1], P[i, 2]), (*p, ground(p))], e[3][::-1])
+            if self._runs_into(lane["path"], out, (20, 0)): continue
+            q.setdefault("forks", []).append(dict(i=i, x=float(P[i, 0]), z=float(P[i, 1]), t=(float(t[0]), float(t[1])), side=side, to=s))
+            out.append(lane); sv.close(path)
+            ends.remove(e)
+            if s.kind == "castle": s.lane = True
+            return lane
+
+    def _onward(self, q):
+        """A mountain road comes down to the lowlands. Carry it on to the nearest other road, if there is one."""
+        sv, ground, good, out, _ = self.net
+        P = q["path"]
+        t = P[-1, :2] - P[-9, :2]
+        t /= np.hypot(*t)
+        p = tuple(P[-1, :2] + t * 14)
+        if not good(p) or sv.wet[sv.cell(p)] or abs(ground(p) - P[-1, 2]) > 3: return
+        s = Site("foot", P[-1, 0], P[-1, 1], None, name=f"the foot of {q['a'].name}", major=False, lane_of=q, leads=q["a"])
+        keep = [o for o in out if o is not q]
+        self.net = sv, ground, good, keep, _
+        n = len(keep)
+        lane = self._fork(s, [(p, ground(p), survey.heading(*t), [(P[-1, 0], P[-1, 1], P[-1, 2]), (*p, ground(p))])], 650)
+        self.net = sv, ground, good, out, _
+        if lane and self._runs_into(lane["path"], [q], (0, 20)):           # it doubled back on itself
+            f = lane["a"].lane_of["forks"]; f.pop(); lane = None
+        if lane: out.append(lane); q["on"] = True
+
+    def spurs(self):
+        """Side roads from the great roads to lesser finds, and old ways out of great places that lead to one."""
+        sv, ground, good, out, ends = self.net
+        for s in self.sites:
+            if s.major or s.kind == "eyrie": continue
+            self._shut(sv.shut, s.box, sv)
+        deep = {"small": 5, "monument": 7, "hut": 3}
+        def doors(s):
+            x0, z0, x1, z1 = s.box
+            e = []
+            for dx, dz in ((1, 0), (0, 1), (-1, 0), (0, -1)):
+                at = lambda k: ((x1 + k if dx > 0 else x0 - k) if dx else s.x, (z1 + k if dz > 0 else z0 - k) if dz else s.z)
+                p, q = at(12), at(-deep.get(s.kind, 1))
+                if good(p) and not sv.wet[sv.cell(p)] and abs(ground(p) - ground(q)) < 5: e.append((p, ground(p), survey.heading(dx, dz), [(*q, ground(q)), (*p, ground(p))]))
+            return e
+        lesser = [s for s in self.sites if not s.major and s.kind in SPURS and not getattr(s, "near", None)]
+        done = set()
+        for s in [s for s in self.sites if s.major and ends.get(s)]:       # a great place no road goes to has at least an old track out
+            if any(s in (q["a"], q["b"]) for q in out): continue
+            tries = 0
+            for t in sorted(lesser, key=lambda t: math.hypot(t.x - s.x, t.z - s.z)):
+                d = math.hypot(t.x - s.x, t.z - s.z)
+                if t in done or d < 170: continue
+                if d > 620 or tries == 5: break
+                e = doors(t)
+                if not e: continue
+                tries += 1
+                a, b = min(((a, b) for a in ends[s] for b in e), key=lambda k: math.dist(k[0][0], k[1][0]))
+                path = sv.link(*a[:3], *b[:3], 1.7)
+                if path is None or np.mean([sv.wet[sv.cell(c)] for c in path[:, :2]]) > .3: continue
+                lane = self._lane(s, t, path, a[3], b[3][::-1])
+                if self._runs_into(lane["path"], out): continue
+                if s.kind == "castle": s.lane = True
+                out.append(lane); sv.close(path); done.add(t)
+                break
+        for s in self.rng.shuffled(lesser):
+            if s not in done and self.rng.ch(SPURS[s.kind]):
+                e = doors(s)
+                if e: self._fork(s, e, REACH)
 
     def plan(self, spacing=SPACING, only=None):
         """Scatter the great sites the way the game scatters End cities.
@@ -748,12 +876,7 @@ class Planner:
         if not only or only & {"road", "eyrie"}:
             lanes = self.roads(spacing, not only or "road" in only, max(1, round(n)) if not only or "eyrie" in only else 0)
         built_on = len(self.boxes)
-        for q in lanes:
-            P = q["path"]
-            P = P[q["stub"][0]:len(P) - q["stub"][1]]
-            for k in range(0, len(P), 24):
-                t = P[k:k + 25]
-                self.boxes.append((int(t[:, 0].min()) - 9, int(t[:, 1].min()) - 9, int(t[:, 0].max()) + 9, int(t[:, 1].max()) + 9))
+        self._claim(lanes)
         self.lanes = self.boxes[built_on:]                              # lesser finds may stand close to a road, but not on it
         if not only or "marvel" in only:
             n = self.ok.sum() / 4000 * MARVELS * (SPACING / spacing) ** 2
@@ -766,7 +889,19 @@ class Planner:
             if only and kind not in only: continue
             n = self.ok.sum() / 4000 * per * (SPACING / spacing) ** 2      # 4000 chunks is about 1000 x 1000 blocks
             for _ in range(int(n) + (self.rng.f() < n % 1)): getattr(self, kind)()
+        if not only or "road" in only:
+            n = len(lanes)
+            self.spurs()                                                  # adds to lanes
+            self._claim(lanes[n:])
         return self.sites, lanes
+
+    def _claim(self, lanes):
+        for q in lanes:
+            P = q["path"]
+            P = P[q["stub"][0]:len(P) - q["stub"][1]]
+            for k in range(0, len(P), 24):
+                t = P[k:k + 25]
+                self.boxes.append((int(t[:, 0].min()) - 9, int(t[:, 1].min()) - 9, int(t[:, 0].max()) + 9, int(t[:, 1].max()) + 9))
 
 
 BUILD = {"city": city.build, "nether": nether.build, "hold": hold.build, "pit": pit.build, "castle": castle.build, "small": small.build,
