@@ -172,6 +172,25 @@ def inside(v, ctx, st):
     v.box(-1, Y, -19, 1, Y + 2, -17, AIR)
 
 
+def causeway(c, st, x, z, f, G, T):
+    """From the foot of the pyramid to firm ground, over whatever dip or gully lies before the gate."""
+    at = lambda k, w: (x + f[0] * k + abs(f[1]) * w, z + f[1] * k + abs(f[0]) * w)
+    low = lambda k, w: int(T[at(k, w)[0] - c.o[0], at(k, w)[1] - c.o[2]])
+    ends = [(k, int(np.median([low(k, w) for w in range(-2, 3)]))) for k in range(40, 49)]
+    k1, y1 = min(ends, key=lambda e: abs(e[1] - G + 1) * 2 - e[0])              # the far end: as level with the gate as can be had
+    for k in range(34, k1 + 1):
+        y = round(G - 1 + (y1 - G + 1) * (k - 33) / (k1 - 33))
+        for w in range(-3, 4):
+            a, b = at(k, w)
+            t = low(k, w)
+            if abs(w) == 3:
+                if t < y - 1: c.box(a, t - 1, b, a, y + (k % 4 == 0), b, st.wall)
+                continue
+            if t < y: c.box(a, t - 1, b, a, y - 1, b, st.wall)
+            c.set(a, y, b, st.road if t >= y - 1 else st.wall)
+            c.box(a, y + 1, b, a, max(y + 3, t + 1), b, AIR)
+
+
 def build(world, ctx, site):
     r = ctx.rng
     x, z = site.x, site.z
@@ -196,6 +215,7 @@ def build(world, ctx, site):
                 a, b = px + abs(f[1]) * w, pz + abs(f[0]) * w
                 y = int(T[a - c.o[0], b - c.o[2]]) + 1
                 c.box(a, y - 1, b, a, y + r.i(2, 4), b, st.pillar); c.set(a, y + 1, b, st.trim)
+    causeway(c, st, x, z, f, G, T)
     regrow(c, ctx, site, T, top, 36, .006)
     site.entrance = (x + f[0] * 36, G, z + f[1] * 36)
     return c.commit(), dict(traps=["poisoned arrows", "falling roof", "opening walls", "false floor", "false treasure"], height=40)

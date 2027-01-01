@@ -119,6 +119,7 @@ def hanging(v, r):
     # In by a rope of ladders through the point.
     g = min(G, v.ground_at(0, 0) + 1); v.box(1, g, 0, 1, tip - 1, 0, "stripped_spruce_log")
     for y in range(g, tip): v.set(0, y, 0, "ladder[facing=west]")
+    for x, z in ((-1, 0), (0, 1)): v.box(x, G, z, x, G + 3, z, AIR)            # room to step on to it under the point
     v.set(0, tip - 1, 0, "ladder[facing=west]"); v.box(0, tip, 0, 0, tip + 2, 0, AIR)
     # Out at the top, on to the grass.
     y1 = v.down(0, top + 24, 0)
