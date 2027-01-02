@@ -65,6 +65,24 @@ SIGNOFF = [
     "If the bed's still warm, I'm hiding behind the woodpile. Please go away.", "Help yourself to the potatoes. Do not help yourself to the chair.",
     "Do sit down. Then do get up again, and be on your way.", "Whatever the goat has told you, it isn't true.",
     "The third floorboard creaks. That's all right. It's meant to.", "Close the lid, or the mice will write to me about it.",
+    "Wipe the spoon when you've done with it.",
+    "The door sticks. Lift it, then push.",
+    "If it's raining, you can stay. If it's stopped, you can't.",
+    "Don't sit on the left side of the bed. It isn't attached.",
+    "There's honey on the top shelf. I was going to say there isn't.",
+    "Put a log on before you go. Not the good log.",
+    "The bucket is for the roof. Leave it where it is.",
+    "I've gone to see about the noise.",
+    "Take a carrot. Take two, they're small.",
+    "If the kettle's missing, I've got it with me.",
+    "Please don't tidy. I know where it all is.",
+    "Mind your head on the way in. I ought to have put this on the outside.",
+    "The blue cup is mine. The other cup is for company. There's no company.",
+    "You can have the soup. I made it on Tuesday. I don't know what today is.",
+    "Gone to check the snares. Back by dark, or a bit after.",
+    "If a badger comes in, he's allowed.",
+    "Leave the window open a crack, for the bird.",
+    "I don't need anything, thank you for asking.",
 ]
 NOTES = ["{who}'s Notes", "{who}'s Almanac", "Property of {who}", "{who}: Private", "Not Yours. {who}'s.", "{who} Alone", "The Wisdom of {who}", "{who}'s Good Days", "{who}, Undisturbed",
          "What {who} Did Today", "{who} and the Beans", "A Quiet Year, by {who}", "{who}'s Bad Mood", "Thoughts of {who}", "{who} Is Not In", "{who} vs. the Rabbits", "Leave Me Be, by {who}", "{who}'s Weather Book"]
@@ -112,7 +130,7 @@ class Scribe:
         self.titles = {"left": deck("t-left", annals.LEFT_TITLES, True), "found": deck("t-found", annals.FOUND_TITLES, True), "own": deck("t-own", annals.OWN_TITLES, True)}
         self.seen = {k: deck("seen-" + k, v) for k, v in annals.SEEN.items()}
         self.notebook, self.day = deck("field", annals.NOTES), deck("day", annals.DAYS)
-        self.live = {(w, k): deck(f"{w}-{k}-", v, True) for w, d in (("open", lives.OPEN), ("now", lives.NOW), ("day", lives.DAY), ("part", lives.PARTING), ("title", lives.TITLES)) for k, v in d.items()}
+        self.live = {(w, k): deck(f"{w}-{k}-", v, w not in ("day", "part")) for w, d in (("open", lives.OPEN), ("now", lives.NOW), ("day", lives.DAY), ("part", lives.PARTING), ("title", lives.TITLES)) for k, v in d.items()}
         for w, v in (("open", mysteries.OPEN), ("now", mysteries.NOW), ("part", mysteries.PARTING), ("title", mysteries.TITLES)):
             self.live[w, "vanished"] = deck(f"{w}-vanished-", v, True)
         self.riddle, self.odd = deck("riddle", mysteries.GREAT), deck("odd", mysteries.SMALL)
@@ -121,7 +139,7 @@ class Scribe:
         self.tales = Deck(rng, used, "tale:", [])
         self.tales.all = {t[0]: t for t in TALES + lives.TALES}
         self.tales.left = [k for k in rng.shuffled(self.tales.all) if "tale:" + k not in used]
-        self.note, self.signoff = deck("note", HERMIT), deck("bye", SIGNOFF, True)
+        self.note, self.signoff = deck("note", HERMIT), deck("bye", SIGNOFF)
         self.notes = deck("notes", NOTES, True)
 
     def full(self, s):
@@ -145,7 +163,8 @@ class Scribe:
         later = not folk and cause == "unknown"                              # written by somebody who only came to look
         if folk:
             pages = [self.live["open", folk].draw() + "\n\n" + self.live["now", folk].draw()]
-            if ("day", folk) in self.live: pages.append(self.live["day", folk].draw())
+            day = self.live["day", folk].draw() if ("day", folk) in self.live else None
+            if day: pages.append(day)               # with none left, better no entry than one seen before
             titles = self.live["title", folk]
         elif s.kind in annals.OWN and cause != "star":
             pages = list((self.own.get((s.kind, cause)) or self.own.get((s.kind, "any"))).draw())
@@ -156,8 +175,9 @@ class Scribe:
         told = None
         if secret: told = (self.seen[secret] if later and secret in self.seen else self.secret[secret]).draw()
         if told: pages.append(told)
-        pages.append(self.live["part", folk].draw() + f"\n\n- {who}" if folk else f"- {who}")
-        if not folk: last = pages.pop(); pages[-1] += "\n\n" + last
+        bye = self.live["part", folk].draw() if folk else None
+        if bye: pages.append(f"{bye}\n\n- {who}")
+        else: pages[-1] += f"\n\n- {who}"
         short = re.sub("^the ", "", s.name)
         t = titles.draw(lambda t: len(t.format(name=short)) <= 32)
         s.book = (t.format(name=short) if t else short)[:32]
@@ -200,7 +220,8 @@ class Scribe:
         if not a: return None
         first = s.name.split("'")[0]
         who = f"{first} {self.rng.pick(HERMIT_AS)}"
-        return self.item(self.notes.draw().format(who=first), who, [a, self.signoff.draw() + f"\n\n- {who}"])
+        bye = self.signoff.draw()
+        return self.item(self.notes.draw().format(who=first), who, [a, f"{bye}\n\n- {who}"] if bye else [f"{a}\n\n- {who}"])
 
 
 def _blanks(world):

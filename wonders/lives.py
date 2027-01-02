@@ -84,6 +84,11 @@ NOW = {
         "I counted twenty bows upon the wall. I counted them again as I ran, and then it seemed like more.",
         "They laugh a great deal, for people with nothing to laugh about. They do it all at once, and they stop all at once.",
         "They had a truce with us for a week. On the eighth day they explained to us what they'd thought the word meant.",
+        "They've put a guard on the larder, and a guard on the guard. The cheese still goes missing.",
+        "They chopped up the good table for the fire, and now they eat standing up and complain about it.",
+        "There are a lot of boots by the door, and hardly any two the same. I don't ask.",
+        "They tried to fix the gate. It took six of them. It opens the other way now.",
+        "On quiet evenings they play skittles in the hall, with our candlesticks. They're quite good at it.",
     ],
 }
 # The second page: an ordinary entry.
@@ -102,6 +107,20 @@ DAY = {
         "It rained, so there was no raid. We did mending. Osk is very good at buttons.", "Lost at cards to the captain. You always lose at cards to the captain. It's safer.",
         "Supper was late. There was nearly a fight about it. Then supper came.", "We did marching all morning. We went round the yard forty times, and ended up in the yard.",
         "Somebody has been leaving the gate open. The captain's going to find out who. It was the captain.", "Cleaned my crossbow. Cleaned it again, as the sergeant was coming past.",
+        "Inspection. The captain looked at my boots for a long time. They aren't my boots, so I let him look.",
+        "Target practice. I hit the post, the other post, and a bucket. The bucket was the cook's.",
+        "My turn to feed the beast. You throw it in and you shut the gate. Nobody had told me about shutting the gate.",
+        "We had a new flag made. It's the same as the old flag, but the eyebrows are better.",
+        "Night watch with Grut. He snores standing up. I've leaned him on the wall, so he looks keen.",
+        "Went out to chop wood. My axe is very good for doors and not much use on trees.",
+        "Found a piano in one of the houses. Nobody can play it. Everybody has had a go.",
+        "The porridge was gray today. Yesterday it was brown. I think I liked brown.",
+        "Lost the key to the store. Found the key to the store. It was in the store.",
+        "Payday. Three emeralds, and a button to make up the difference. I've got eleven buttons now.",
+        "Somebody put a chicken in the sergeant's bed. We all had to stand in the yard until one of us laughed.",
+        "Washed my coat. It's a different color. I'm told that this was always the color.",
+        "Practiced our shouting. I am to come in on the second shout, and not on the first.",
+        "Dug a ditch on the left side. Captain wanted it on the right. Filled it in. It's raining, so it's a pond.",
     ],
 }
 PARTING = {
@@ -116,6 +135,14 @@ PARTING = {
         "Don't light a lamp. They come to lamps.", "Tell somebody. Anybody. Tell them with an army.", "When it's over, somebody should water the plants.", "They're at the door. It is my door. I'd like that remembered.",
         "I'm going to try for the wall tonight. If the ink runs here, that was rain.", "Bring rope. Bring a file. Bring a sandwich.", "The one with the axe has asked what I'm writing. I said, 'a list of your good points.' He's waiting.",
         "Free whoever you can. Start with the ones who are shouting.", "One day there'll be washing hung on these walls again. I should like to see that.",
+        "I've used up the candle, so that will have to do.",
+        "Burn this when you have read it. Or wrap a fish in it.",
+        "Somebody's coming. They walk like the sergeant.",
+        "I'm out of paper, and this is the back of a menu.",
+        "My hand's cold, and there is soup. More tomorrow.",
+        "Don't come by the front. Nobody ever swept the front.",
+        "If you find a brown hat with a hole in it, it's mine.",
+        "That's all. Nothing else happened. I'd have noticed.",
     ],
 }
 TITLES = {
